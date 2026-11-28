@@ -55,7 +55,7 @@ func (s *Server) text(p *pb.MeshPacket) {
 	default:
 		return
 	}
-	lines, action := renderText(p.GetDecoded(), s.recent)
+	lines, action := renderText(p.GetDecoded(), s.recent, s.dir)
 	s.recent.add(p.GetId(), strings.Join(meshLines(p.GetDecoded().GetPayload()), " "))
 	for _, l := range lines {
 		if action {

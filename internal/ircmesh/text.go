@@ -61,8 +61,9 @@ func isHex(b byte) bool {
 }
 
 // resolveMentions turns Meshtastic mention tokens, @! and the 8 hex digits
-// of a node number, into the node's nick and a colon, as IRC clients expect
-// when someone addresses them.
+// of a node number, into the node's nick. At the start of a message it adds
+// the colon IRC clients expect, unless the token is followed by punctuation;
+// elsewhere the nick alone reads better.
 func resolveMentions(text string, d *directory) string {
 	var b strings.Builder
 	for i := 0; i < len(text); {
@@ -70,7 +71,10 @@ func resolveMentions(text string, d *directory) string {
 			(i+10 == len(text) || !isHex(text[i+10])) {
 			num, _ := strconv.ParseUint(text[i+2:i+10], 16, 32)
 			b.WriteString(d.nick(uint32(num)))
-			b.WriteByte(':')
+			atStart := strings.TrimSpace(text[:i]) == ""
+			if atStart && (i+10 == len(text) || text[i+10] == ' ' || text[i+10] == '\t') {
+				b.WriteByte(':')
+			}
 			i += 10
 			continue
 		}
@@ -90,9 +94,11 @@ func hexDigits(s string) bool {
 	return true
 }
 
-// encodeMentions turns IRC mentions, a node's nick followed by a colon and
-// whitespace or the end, into Meshtastic mention tokens, @! and the 8 hex
-// digits of its node number. A nick preceded by @ is left alone.
+// encodeMentions turns an IRC mention, a node's nick followed by a colon and
+// whitespace or the end, into a Meshtastic mention token, @! and the 8 hex
+// digits of its node number. The first word matches ignoring case, as IRC
+// nicks do; later words must be exactly the nick the client shows, so ordinary
+// words such as "Note:" are not mentions. A nick preceded by @ is left alone.
 func encodeMentions(text string, d *directory) string {
 	var b strings.Builder
 	for i := 0; i < len(text); {
@@ -105,16 +111,17 @@ func encodeMentions(text string, d *directory) string {
 		for j < len(text) && nickRune(rune(text[j])) {
 			j++
 		}
+		nick := text[i:j]
 		mention := j < len(text) && text[j] == ':' &&
 			(j+1 == len(text) || text[j+1] == ' ' || text[j+1] == '\t')
 		if mention && (i == 0 || text[i-1] != '@') {
-			if num, ok := d.lookup(text[i:j]); ok {
+			if num, ok := d.lookup(nick); ok && (i == 0 || d.nick(num) == nick) {
 				fmt.Fprintf(&b, "@!%08x", num)
 				i = j + 1 // past the colon
 				continue
 			}
 		}
-		b.WriteString(text[i:j])
+		b.WriteString(nick)
 		i = j
 	}
 	return b.String()
@@ -173,8 +180,9 @@ func (r *recent) get(id uint32) (string, bool) {
 }
 
 // renderText turns a text packet into IRC message bodies, one per line of
-// text; action means they are CTCP ACTIONs (a reaction).
-func renderText(d *pb.Data, r *recent) (lines []string, action bool) {
+// text; action means they are CTCP ACTIONs (a reaction). dir resolves the
+// mention tokens in quoted text before it is cut.
+func renderText(d *pb.Data, r *recent, dir *directory) (lines []string, action bool) {
 	lines = meshLines(d.GetPayload())
 	reply := d.GetReplyId()
 	if reply == 0 {
@@ -184,12 +192,12 @@ func renderText(d *pb.Data, r *recent) (lines []string, action bool) {
 	if d.GetEmoji() != 0 {
 		target := "a message"
 		if known {
-			target = `"` + quote(orig) + `"`
+			target = `"` + quote(resolveMentions(orig, dir)) + `"`
 		}
 		return []string{"reacted " + strings.Join(lines, " ") + " to " + target}, true
 	}
 	if known && len(lines) > 0 {
-		lines[0] = `↪ "` + quote(orig) + `" ` + lines[0]
+		lines[0] = `↪ "` + quote(resolveMentions(orig, dir)) + `" ` + lines[0]
 	}
 	return lines, false
 }

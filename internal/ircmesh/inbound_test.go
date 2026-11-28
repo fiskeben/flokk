@@ -24,7 +24,7 @@ func TestMentionsResolveToNicks(t *testing.T) {
 	h.d.Inject(rx(arveNum, 4, "@!1bf0411d hi"))
 	c.expect(`^:AS02!1bf0411d@mesh PRIVMSG #Ryfylke :AS02: hi$`)
 	h.d.Inject(rx(arveNum, 4, "hey @!ab2c9b0a, ok"))
-	c.expect(`^:AS02!1bf0411d@mesh PRIVMSG #Ryfylke :hey Ricco:, ok$`)
+	c.expect(`^:AS02!1bf0411d@mesh PRIVMSG #Ryfylke :hey Ricco, ok$`)
 }
 
 func TestMentionsFollowRenames(t *testing.T) {
