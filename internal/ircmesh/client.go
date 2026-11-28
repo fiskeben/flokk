@@ -391,12 +391,7 @@ func (s *Server) welcome(c *client) {
 	n("005", "CHANTYPES=#&", "PREFIX=(v)+", "CHANMODES=b,,,mnt", fmt.Sprintf("NICKLEN=%d", nickLimit(s.cfg.LongNicks)), "CHANNELLEN=32", "CASEMAPPING=ascii",
 		"NETWORK=mesh", fmt.Sprintf("CHATHISTORY=%d", chathistoryMax), "MSGREFTYPES=msgid,timestamp",
 		"are supported by this server")
-	n("375", "- "+serverName+" Message of the day -")
-	n("372", fmt.Sprintf("- node %s (!%08x)", s.dir.realname(s.self), s.self))
-	if s.firmware != "" {
-		n("372", "- firmware "+s.firmware)
-	}
-	n("376", "End of /MOTD command.")
+	s.sendMotd(c)
 	if irc.Fold(c.nick) != irc.Fold(nick) {
 		c.queue(irc.Message{Prefix: fmt.Sprintf("%s!%08x@mesh", c.nick, s.self), Command: "NICK", Params: []string{nick}})
 	}

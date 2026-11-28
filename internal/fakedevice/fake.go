@@ -28,7 +28,8 @@ type Device struct {
 	FirmwareVersion string
 	Kind            transport.Kind
 	Owner           *pb.User
-	Position        *pb.Position // own position, reported in the self NodeInfo
+	Position        *pb.Position      // own position, reported in the self NodeInfo
+	DeviceMetrics   *pb.DeviceMetrics // own device metrics, reported in the self NodeInfo
 	Config          *pb.LocalConfig
 	ModuleConfig    *pb.LocalModuleConfig
 	Channels        [8]*pb.Channel
@@ -396,7 +397,7 @@ func (d *Device) handshake(l *link, nonce uint32) bool {
 	msgs = append(msgs,
 		&pb.FromRadio{PayloadVariant: &pb.FromRadio_MyInfo{MyInfo: &pb.MyNodeInfo{MyNodeNum: d.NodeNum}}},
 		&pb.FromRadio{PayloadVariant: &pb.FromRadio_Metadata{Metadata: &pb.DeviceMetadata{FirmwareVersion: d.FirmwareVersion}}},
-		&pb.FromRadio{PayloadVariant: &pb.FromRadio_NodeInfo{NodeInfo: &pb.NodeInfo{Num: d.NodeNum, User: d.Owner, Position: d.Position}}},
+		&pb.FromRadio{PayloadVariant: &pb.FromRadio_NodeInfo{NodeInfo: &pb.NodeInfo{Num: d.NodeNum, User: d.Owner, Position: d.Position, DeviceMetrics: d.DeviceMetrics}}},
 	)
 	for _, n := range d.ExtraNodes {
 		msgs = append(msgs, &pb.FromRadio{PayloadVariant: &pb.FromRadio_NodeInfo{NodeInfo: n}})

@@ -314,6 +314,14 @@ func TestHistoryFlagNotNegative(t *testing.T) {
 	}
 }
 
+func TestTelemetryFlagNotNegative(t *testing.T) {
+	e := newEnv(t)
+	err := run(context.Background(), []string{"--host", "fake", "--telemetry", "-1m"}, e.deps)
+	if err == nil || !strings.Contains(err.Error(), "--telemetry") {
+		t.Fatal(err)
+	}
+}
+
 func TestLongNicksFlag(t *testing.T) {
 	for _, tc := range []struct {
 		args []string

@@ -34,6 +34,9 @@ func (s *Server) packet(p *pb.MeshPacket) {
 			}
 		}
 	}
+	if d.GetPortnum() == pb.PortNum_TELEMETRY_APP && from == s.self {
+		s.selfTelemetry(d)
+	}
 	if d.GetPortnum() == pb.PortNum_TEXT_MESSAGE_APP {
 		s.text(p)
 	}

@@ -98,6 +98,7 @@ func run(ctx context.Context, args []string, d deps) error {
 	active := fs.Duration("active", 24*time.Hour, "how long a node stays in a channel without being heard there")
 	longNicks := fs.Bool("long-nicks", false, "use nodes' long names as nicks instead of their short names")
 	history := fs.Int("history", 100, "messages kept per channel and per person for clients that connect later (0 = none)")
+	telemetry := fs.Duration("telemetry", time.Hour, "how often to post the node's telemetry to the server window (0 = never)")
 	var sel nodeconn.Selection
 	fs.StringVar(&sel.Device, "device", "", "named device to serve (see meshtastik device list)")
 	fs.StringVar(&sel.Flags.Port, "port", "", "serial port of the node")
@@ -128,6 +129,12 @@ func run(ctx context.Context, args []string, d deps) error {
 	}
 	if *history == 0 {
 		*history = -1 // ircmesh.Config's zero value is the default
+	}
+	if *telemetry < 0 {
+		return errors.New("--telemetry can't be negative")
+	}
+	if *telemetry == 0 {
+		*telemetry = -1
 	}
 	if (*tlsCert == "") != (*tlsKey == "") {
 		return errors.New("--tls-cert and --tls-key go together")
@@ -198,7 +205,7 @@ func run(ctx context.Context, args []string, d deps) error {
 	}
 	fmt.Fprintf(d.Stderr, "ircmesh %s: connecting to %s\n", version, node)
 	srv := ircmesh.New(ircmesh.Config{Version: version, Open: open, Password: password, Active: *active,
-		History: *history, LongNicks: *longNicks, StateDir: d.StateDir, Log: d.Stderr, OnReady: func() {
+		History: *history, Telemetry: *telemetry, LongNicks: *longNicks, StateDir: d.StateDir, Log: d.Stderr, OnReady: func() {
 			fmt.Fprintf(d.Stderr, "connected to the node; IRC clients can connect to %s\n", ln.Addr())
 			if d.Ready != nil {
 				d.Ready(ln.Addr())

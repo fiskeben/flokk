@@ -54,6 +54,9 @@ type Config struct {
 	// History is how many messages are kept per channel and per DM peer
 	// for clients that connect later (default 100; negative: none).
 	History int
+	// Telemetry is how often the node's telemetry is posted to the clients
+	// (default 1h; negative: never).
+	Telemetry time.Duration
 }
 
 func (c *Config) defaults() {
@@ -75,6 +78,9 @@ func (c *Config) defaults() {
 	if c.History == 0 {
 		c.History = historyPerKey
 	}
+	if c.Telemetry == 0 {
+		c.Telemetry = time.Hour
+	}
 }
 
 // Server is the IRC server. Its state is guarded by mu, which is never held
@@ -94,6 +100,10 @@ type Server struct {
 	names     map[int]string       // channel index → #name
 	dbHeard   map[uint32]time.Time // last_heard from the node DB
 	favorites map[uint32]bool      // nodes marked as favourites in the node DB
+	metrics   *pb.DeviceMetrics    // the node's latest device metrics; nil: none yet
+	metricsAt time.Time            // when they arrived
+	stats     *pb.LocalStats       // the node's latest local stats; nil: none yet
+	statsAt   time.Time
 	history   *history
 	batches   uint64 // batch references handed out
 	recent    *recent
@@ -147,6 +157,13 @@ func (s *Server) Run(ctx context.Context, ln net.Listener) error {
 		defer s.wg.Done()
 		s.ager(ctx)
 	}()
+	if s.cfg.Telemetry > 0 {
+		s.wg.Add(1)
+		go func() {
+			defer s.wg.Done()
+			s.telemetryReporter(ctx)
+		}()
+	}
 
 	go func() {
 		<-ctx.Done()
@@ -193,6 +210,10 @@ func (s *Server) applyState(st *device.State) []nickChange {
 		}
 	}
 	s.firmware = st.Metadata.GetFirmwareVersion()
+	if m := st.Self().GetDeviceMetrics(); m != nil && s.metrics == nil {
+		// the node DB's copy, until the node sends its own
+		s.metrics, s.metricsAt = m, s.cfg.Now()
+	}
 	changes := s.dir.set(s.self, st.Self().GetUser())
 	s.favorites = map[uint32]bool{}
 	for _, num := range slices.Sorted(maps.Keys(st.Nodes)) {
