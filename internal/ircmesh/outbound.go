@@ -63,6 +63,7 @@ func (s *Server) cmdPrivmsg(c *client, m irc.Message) {
 		}
 	}
 	text = strings.TrimSpace(irc.StripFormatting(text))
+	text = encodeMentions(text, s.dir)
 	if text == "" {
 		return
 	}
@@ -180,7 +181,7 @@ func (s *Server) sender(ctx context.Context, m Mesh, q <-chan sendJob) {
 					s.mu.Lock()
 					defer s.mu.Unlock()
 					if err != nil {
-						s.toAll(s.notice(s.selfNick(), fmt.Sprintf("message to %s not delivered (%v): %q", job.target, err, quote(part))))
+						s.toAll(s.notice(s.selfNick(), fmt.Sprintf("message to %s not delivered (%v): %q", job.target, err, quote(resolveMentions(part, s.dir)))))
 						s.setMark(job.key(), msgid, markFailed, s.self)
 						return
 					}

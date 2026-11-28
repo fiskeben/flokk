@@ -38,6 +38,67 @@ func TestSplitText(t *testing.T) {
 	}
 }
 
+// mentionDir has AS02, Ricco (self), Riccos_WisMesh (a long name with
+// spaces, as the nicks use), and NOTE (an ordinary word as a short name).
+func mentionDir() *directory {
+	d := newDirectory(selfNum, false)
+	d.set(arveNum, &pb.User{ShortName: "AS02", LongName: "Arve Tak"})
+	d.set(selfNum, &pb.User{ShortName: "🥸", LongName: "Ricco"})
+	d.set(0x2e3ab140, &pb.User{ShortName: "🛰", LongName: "Riccos WisMesh"})
+	d.set(0x5eed, &pb.User{ShortName: "NOTE", LongName: "Note Taker"})
+	return d
+}
+
+func TestResolveMentions(t *testing.T) {
+	d := mentionDir()
+	for _, tc := range []struct{ in, want string }{
+		{"@!1bf0411d hi", "AS02: hi"},
+		{"hey @!1bf0411d, ok", "hey AS02, ok"},
+		{"@!1bf0411d, ok", "AS02, ok"},
+		{"@!1bf0411d: hi", "AS02: hi"},
+		{"@!1BF0411D hi", "AS02: hi"},
+		{"@!2e3ab140 hi", "Riccos_WisMesh: hi"},
+		{"@!ab2c9b0a hi", "Ricco: hi"},
+		{"@!1bf0411d", "AS02:"},
+		{"@!deadbeef hi", "nbeef: hi"}, // unknown nodes get their fallback nick
+		{"@!1bf0411da hi", "@!1bf0411da hi"},
+		{"@!1bf0411 hi", "@!1bf0411 hi"},
+		{"no mentions", "no mentions"},
+		{"😀 @!1bf0411d", "😀 AS02"},
+		{" @!1bf0411d hi", " AS02: hi"},
+	} {
+		if got := resolveMentions(tc.in, d); got != tc.want {
+			t.Errorf("resolveMentions(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestEncodeMentions(t *testing.T) {
+	d := mentionDir()
+	for _, tc := range []struct{ in, want string }{
+		{"AS02: hi", "@!1bf0411d hi"},
+		{"as02: hi", "@!1bf0411d hi"},
+		{"hey AS02: hi", "hey @!1bf0411d hi"},
+		{"hey as02: hi", "hey as02: hi"}, // later words must match exactly
+		{"hey, (AS02: hi)", "hey, (@!1bf0411d hi)"},
+		{"AS02: hi Ricco: there", "@!1bf0411d hi @!ab2c9b0a there"},
+		{"Riccos_WisMesh: hi", "@!2e3ab140 hi"},
+		{"AS02:\thi", "@!1bf0411d\thi"},
+		{"AS02:", "@!1bf0411d"},
+		{"AS02:hi", "AS02:hi"},
+		{"nobody: hi", "nobody: hi"},
+		{"@AS02: hi", "@AS02: hi"},
+		{"http://example.com", "http://example.com"},
+		{"hey, Note: hi", "hey, Note: hi"}, // NOTE exists, but the case differs
+		{"hey, NOTE: hi", "hey, @!00005eed hi"},
+		{"Note: hi", "@!00005eed hi"}, // the first word is a mention in any case
+	} {
+		if got := encodeMentions(tc.in, d); got != tc.want {
+			t.Errorf("encodeMentions(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
 func TestQuote(t *testing.T) {
 	if got := quote(strings.Repeat("ø", 40)); got != strings.Repeat("ø", 30)+"…" {
 		t.Fatal(got)
@@ -48,7 +109,7 @@ func TestQuote(t *testing.T) {
 }
 
 func TestRenderSplitsLines(t *testing.T) {
-	lines, action := renderText(&pb.Data{Payload: []byte("a\r\n\nb\x00c\xff")}, newRecent(10))
+	lines, action := renderText(&pb.Data{Payload: []byte("a\r\n\nb\x00c\xff")}, newRecent(10), mentionDir())
 	if action || !slices.Equal(lines, []string{"a", "bc�"}) {
 		t.Fatalf("%q %v", lines, action)
 	}
@@ -59,11 +120,11 @@ const hut = "see you at the hut tomorrow morning ok"
 func TestRenderReaction(t *testing.T) {
 	r := newRecent(10)
 	r.add(7, hut)
-	lines, action := renderText(&pb.Data{Payload: []byte("👍"), Emoji: 1, ReplyId: 7}, r)
+	lines, action := renderText(&pb.Data{Payload: []byte("👍"), Emoji: 1, ReplyId: 7}, r, mentionDir())
 	if !action || !slices.Equal(lines, []string{`reacted 👍 to "see you at the hut tomorrow mo…"`}) {
 		t.Fatalf("%q %v", lines, action)
 	}
-	lines, _ = renderText(&pb.Data{Payload: []byte("👍"), Emoji: 1, ReplyId: 8}, r)
+	lines, _ = renderText(&pb.Data{Payload: []byte("👍"), Emoji: 1, ReplyId: 8}, r, mentionDir())
 	if !slices.Equal(lines, []string{"reacted 👍 to a message"}) {
 		t.Fatalf("%q", lines)
 	}
@@ -72,8 +133,17 @@ func TestRenderReaction(t *testing.T) {
 func TestRenderReply(t *testing.T) {
 	r := newRecent(10)
 	r.add(7, hut)
-	lines, action := renderText(&pb.Data{Payload: []byte("yes"), ReplyId: 7}, r)
+	lines, action := renderText(&pb.Data{Payload: []byte("yes"), ReplyId: 7}, r, mentionDir())
 	if action || !slices.Equal(lines, []string{`↪ "see you at the hut tomorrow mo…" yes`}) {
+		t.Fatalf("%q %v", lines, action)
+	}
+}
+
+func TestRenderQuoteResolvesMentionsBeforeCut(t *testing.T) {
+	r := newRecent(10)
+	r.add(7, "@!1bf0411d "+strings.Repeat("x", 40))
+	lines, action := renderText(&pb.Data{Payload: []byte("yes"), ReplyId: 7}, r, mentionDir())
+	if action || len(lines) != 1 || !strings.Contains(lines[0], "AS02:") || strings.Contains(lines[0], "@!") {
 		t.Fatalf("%q %v", lines, action)
 	}
 }

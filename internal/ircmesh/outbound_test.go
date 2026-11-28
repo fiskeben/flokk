@@ -46,6 +46,34 @@ func TestChannelSend(t *testing.T) {
 	}
 }
 
+func TestMentionSentToMesh(t *testing.T) {
+	h := newHarness(t, withNodes(newFake()), nil)
+	a := h.dial(t)
+	a.register("foo")
+	b := h.dial(t)
+	b.register("bar")
+	a.send("PRIVMSG #Ryfylke :AS02: hi")
+	if p := texts(t, h.d, 1)[0]; payload(p) != "@!1bf0411d hi" {
+		t.Fatal(payload(p))
+	}
+	b.expect(`^:Ricco!ab2c9b0a@mesh PRIVMSG #Ryfylke :AS02: hi$`)
+}
+
+func TestMentionLaterNeedsExactNick(t *testing.T) {
+	h := newHarness(t, withNodes(newFake()), nil)
+	c := h.dial(t)
+	c.register("foo")
+	c.send("PRIVMSG #Ryfylke :hey AS02: hi")
+	c.send("PRIVMSG #Ryfylke :hey as02: hi")
+	got := texts(t, h.d, 2)
+	if payload(got[0]) != "hey @!1bf0411d hi" {
+		t.Fatalf("exact nick: %q", payload(got[0]))
+	}
+	if payload(got[1]) != "hey as02: hi" {
+		t.Fatalf("different case: %q", payload(got[1]))
+	}
+}
+
 func TestDirectSend(t *testing.T) {
 	d := withNodes(newFake())
 	d.AckTexts = true
@@ -144,6 +172,16 @@ func TestDMAckFailureNotice(t *testing.T) {
 	c.register("foo")
 	c.send("PRIVMSG AS02 :are you there")
 	c.expect(`^:ircmesh NOTICE Ricco :message to AS02 not delivered \(.*NO_RESPONSE.*\): "are you there"$`)
+}
+
+func TestFailureNoticeResolvesMentions(t *testing.T) {
+	d := withNodes(newFake())
+	d.AckTexts, d.AckError = true, pb.Routing_NO_RESPONSE
+	h := newHarness(t, d, nil)
+	c := h.dial(t)
+	c.register("foo")
+	c.send("PRIVMSG AS02 :AS02: are you there")
+	c.expect(`^:ircmesh NOTICE Ricco :message to AS02 not delivered \(.*NO_RESPONSE.*\): "AS02: are you there"$`)
 }
 
 func TestDMNoAckNotice(t *testing.T) {
