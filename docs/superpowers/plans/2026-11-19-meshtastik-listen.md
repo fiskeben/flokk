@@ -32,7 +32,7 @@ meshtastik listen [--channel N] [--json] [--all] [--count N]
 
 1. Backlog packets arrive immediately after `config_complete_id`, before the CLI calls `Listen` → they must not be lost (buffer from handshake start).
 2. A node with heavy traffic while nobody is listening → bounded buffer (256), oldest dropped, drop count reported to stderr once `Listen` starts; never unbounded memory, never blocking the reader goroutine.
-3. Home Assistant (or another TCP client) kicks the connection repeatedly → `Listen` reconnects with the existing backoff and gives up with a clear error after `ReconnectTimeout`, rather than spinning.
+3. Another TCP client kicks the connection repeatedly → `Listen` reconnects with the existing backoff and gives up with a clear error after `ReconnectTimeout`, rather than spinning.
 4. Non-UTF-8 or control characters in text → printed safely (invalid UTF-8 replaced, control chars except tab escaped), never corrupting the terminal.
 5. Packets that are responses to our own requests (admin replies, routing acks) are not printed as messages unless `--all`.
 

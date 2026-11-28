@@ -22,7 +22,7 @@ background process per user holds the node connection, and the CLI and
   IRC client is attached, several IRC clients can be attached at once, and
   messages that arrive while none is attached are replayed to the next one.
 - Mesh channels map to IRC channels, and node channel membership follows
-  what the node has actually heard (as the Android app shows it).
+  what the node has actually heard (as the phone app shows it).
 - Uses the meshtastik daemon without needing the `meshtastik` binary.
 
 ## Non-goals
@@ -198,7 +198,7 @@ one it was last heard on (`NodeInfo.channel`). Membership is therefore
   `↪ "<first 30 chars of original>…" `.
 - Text sent by other daemon clients (e.g. `meshtastik send`) appears as
   coming from the node's nick. This needs a daemon change (below).
-- Text sent by the Android app over BLE can't appear: the firmware doesn't
+- Text sent by the phone app over BLE can't appear: the firmware doesn't
   echo it to other connections. This is a documented gap.
 
 ### Replay

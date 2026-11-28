@@ -256,8 +256,8 @@ func Open(ctx context.Context, dial transport.Dialer, opts Options) (*Client, er
 	if err := c.handshake(ctx, l, opts.HandshakeTimeout, true); err != nil {
 		c.Close()
 		if errors.Is(err, errDroppedInHandshake) && conn.Kind() == transport.KindTCP {
-			err = fmt.Errorf("the node closed the connection during the handshake — another client (e.g. Home Assistant "+
-				"or the phone app) connected over WiFi has probably taken the node's only TCP connection; "+
+			err = fmt.Errorf("the node closed the connection during the handshake — another client connected over WiFi "+
+				"(an app or a home automation system) has probably taken the node's only TCP connection; "+
 				"stop it or connect over serial/BLE (%w)", err)
 		}
 		return nil, err
@@ -373,7 +373,7 @@ func (r reconnectReason) String() string {
 // during or soon after reconnecting.
 func contestedError(drops int, within time.Duration) error {
 	return fmt.Errorf("connection dropped %d times within %s, each time during or soon after reconnecting — "+
-		"another client (Home Assistant, the phone app) is probably using the node's connection; "+
+		"another client (an app or a home automation system) is probably using the node's connection; "+
 		"stop it or connect over serial/BLE", drops, within)
 }
 

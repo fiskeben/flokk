@@ -112,7 +112,7 @@ func TestOpenDroppedInHandshakeHintsAtTCPClient(t *testing.T) {
 	d.Kind = transport.KindTCP
 	d.DropHandshakesFrom = 1
 	_, err := open(t, d, device.Options{})
-	if err == nil || !strings.Contains(err.Error(), "the node closed the connection during the handshake — another client (e.g. Home Assistant") ||
+	if err == nil || !strings.Contains(err.Error(), "the node closed the connection during the handshake — another client connected over WiFi (an app or a home automation system) has probably taken") ||
 		!strings.Contains(err.Error(), "only TCP connection; stop it or connect over serial/BLE") {
 		t.Fatal(err)
 	}
