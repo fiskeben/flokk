@@ -103,7 +103,30 @@ func TestChannelMessageWithoutImplicitAckGetsNoReaction(t *testing.T) {
 	c.registerCaps("echo-message message-tags")
 	c.send("PRIVMSG #Ryfylke :hei")
 	c.expect(`^@msgid=\S+ :Ricco!ab2c9b0a@mesh PRIVMSG #Ryfylke :?hei$`)
-	c.expectNone(`TAGMSG`, 600*time.Millisecond)
+	c.expectNone(`(TAGMSG|NOTICE)`, 600*time.Millisecond)
+}
+
+func TestChannelMaxRetransmitGetsNoNotice(t *testing.T) {
+	d := newFake()
+	d.ImplicitAckTexts, d.ImplicitAckError = true, pb.Routing_MAX_RETRANSMIT
+	h := newHarness(t, d, nil)
+	c := h.dial(t)
+	c.registerCaps("echo-message message-tags")
+	c.send("PRIVMSG #Ryfylke :hei")
+	c.expect(`^@msgid=\S+ :Ricco!ab2c9b0a@mesh PRIVMSG #Ryfylke :?hei$`)
+	// The packet was sent; no neighbour was heard relaying it, which is not
+	// a delivery failure worth a notice (a neighbour may still have heard it).
+	c.expectNone(`(TAGMSG|NOTICE)`, 500*time.Millisecond)
+}
+
+func TestChannelRoutingErrorGetsNotice(t *testing.T) {
+	d := newFake()
+	d.ImplicitAckTexts, d.ImplicitAckError = true, pb.Routing_NO_CHANNEL
+	h := newHarness(t, d, nil)
+	c := h.dial(t)
+	c.register("foo")
+	c.send("PRIVMSG #Ryfylke :hei")
+	c.expect(`^:ircmesh NOTICE #Ryfylke :delivery failed: NO_CHANNEL$`)
 }
 
 func TestEveryChannelPartGetsItsReaction(t *testing.T) {

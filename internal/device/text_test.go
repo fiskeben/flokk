@@ -101,8 +101,10 @@ func TestSendTextBroadcastDeliveryFailed(t *testing.T) {
 	}
 	d.Inject(&pb.MeshPacket{From: d.NodeNum, To: d.NodeNum, PayloadVariant: &pb.MeshPacket_Decoded{Decoded: &pb.Data{
 		Portnum: pb.PortNum_ROUTING_APP, Payload: payload, RequestId: sent.GetId()}}})
-	if err := <-res; err == nil || !strings.Contains(err.Error(), "MAX_RETRANSMIT") {
-		t.Fatal(err)
+	err = <-res
+	var reply *RoutingReplyError
+	if !errors.As(err, &reply) || reply.Reason != pb.Routing_MAX_RETRANSMIT || reply.Dest != Broadcast {
+		t.Fatalf("%T %v", err, err)
 	}
 }
 

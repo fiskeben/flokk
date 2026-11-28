@@ -23,6 +23,19 @@ var ErrNoAck = errors.New("no acknowledgement")
 // never confirmed delivery.
 var ErrImplicitAck = errors.New("relayed by the mesh (implicit ack) but not confirmed")
 
+// RoutingReplyError is a routing reply other than NONE to a text message. The
+// packet was transmitted; for a broadcast, MAX_RETRANSMIT means no neighbour
+// was heard relaying it, though neighbours may still have received it.
+type RoutingReplyError struct {
+	From   uint32 // the node that replied
+	Dest   uint32 // where the text was going
+	Reason pb.Routing_Error
+}
+
+func (e *RoutingReplyError) Error() string {
+	return fmt.Sprintf("delivery failed: %s", e.Reason)
+}
+
 // SendText sends text to node to on channel. A direct message (to !=
 // Broadcast) asks for an ack; with waitAck SendText waits for the mesh's
 // routing reply, returning ErrNoAck when ctx's deadline passes first. With
@@ -91,8 +104,8 @@ func (c *Client) SendTextID(ctx context.Context, id uint32, text string, to uint
 			if err := proto.Unmarshal(data.GetPayload(), r); err != nil {
 				return fmt.Errorf("decode routing reply: %w", err)
 			}
-			if r.GetErrorReason() != pb.Routing_NONE {
-				return fmt.Errorf("delivery failed: %s", r.GetErrorReason())
+			if reason := r.GetErrorReason(); reason != pb.Routing_NONE {
+				return &RoutingReplyError{From: p.GetFrom(), Dest: to, Reason: reason}
 			}
 			if !direct {
 				// For a broadcast, any NONE reply is the node's implicit ack:

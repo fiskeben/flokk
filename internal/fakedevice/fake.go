@@ -47,6 +47,9 @@ type Device struct {
 	// a neighbour rebroadcast the packet.
 	ImplicitAckTexts bool
 	AckError         pb.Routing_Error // error_reason of the AckTexts reply (default NONE)
+	// ImplicitAckError is the error_reason of the ImplicitAckTexts reply
+	// (default NONE), for the local node refusing or giving up on the packet.
+	ImplicitAckError pb.Routing_Error
 
 	RequirePasskey bool // ignore non-get admin messages without the session passkey
 	IgnoreNodeOps  bool // accept node list admin messages (favorite, ignore, remove) without applying them
@@ -491,7 +494,7 @@ func (d *Device) Texts() []*pb.MeshPacket {
 // direct message's ack from the destination); false when the link is gone.
 func (d *Device) ackText(l *link, p *pb.MeshPacket) bool {
 	d.mu.Lock()
-	ack, implicit, reason, num := d.AckTexts, d.ImplicitAckTexts, d.AckError, d.NodeNum
+	ack, implicit, reason, implicitReason, num := d.AckTexts, d.ImplicitAckTexts, d.AckError, d.ImplicitAckError, d.NodeNum
 	d.mu.Unlock()
 	reply := func(from uint32, reason pb.Routing_Error) bool {
 		payload, err := proto.Marshal(&pb.Routing{Variant: &pb.Routing_ErrorReason{ErrorReason: reason}})
@@ -503,7 +506,7 @@ func (d *Device) ackText(l *link, p *pb.MeshPacket) bool {
 		}}}
 		return l.emit(&pb.FromRadio{PayloadVariant: &pb.FromRadio_Packet{Packet: pkt}})
 	}
-	if implicit && p.GetWantAck() && !reply(num, pb.Routing_NONE) {
+	if implicit && p.GetWantAck() && !reply(num, implicitReason) {
 		return false
 	}
 	if p.GetTo() == 0xffffffff {

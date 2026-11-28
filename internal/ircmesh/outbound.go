@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
+
 	"meshtastik/internal/device"
 	"meshtastik/internal/irc"
 )
@@ -191,11 +193,21 @@ func (s *Server) sender(ctx context.Context, m Mesh, q <-chan sendJob) {
 				}
 				s.mu.Lock()
 				defer s.mu.Unlock()
-				if err != nil {
+				var reply *device.RoutingReplyError
+				isReply := errors.As(err, &reply)
+				switch {
+				case err == nil:
+					s.setMark(job.key(), msgid, markDelivered, s.self)
+				case errors.Is(err, device.ErrNoAck), isReply && reply.Reason == pb.Routing_MAX_RETRANSMIT:
+					// The packet went out; no neighbour was heard relaying
+					// it. That is not a failure: neighbours may still have
+					// received it without relaying (client_mute, for one).
+				case isReply:
+					// It went out; only the mesh's reply says delivery failed.
+					s.toChannel(job.channel, s.notice(job.target, err.Error()))
+				default:
 					s.toChannel(job.channel, s.notice(job.target, "not sent: "+err.Error()))
-					return
 				}
-				s.setMark(job.key(), msgid, markDelivered, s.self)
 			}()
 		}
 	}
