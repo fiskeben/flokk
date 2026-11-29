@@ -14,7 +14,6 @@ const chathistoryMax = 100
 
 func init() {
 	commands["CHATHISTORY"] = (*Server).cmdChathistory
-	commands["TAGMSG"] = func(*Server, *client, irc.Message) {} // typing notifications and the like: nowhere to send them
 }
 
 // cmdChathistory answers the IRCv3 draft/chathistory command from the

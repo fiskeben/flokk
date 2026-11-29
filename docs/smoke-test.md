@@ -102,6 +102,7 @@ Run `ircmesh --device <name>` (or `--host`/`--port`/`--ble`) and repeat with eac
 - [ ] `/msg <nick> hi` arrives as a direct message. A DM to a node that is off gives a "not delivered" notice within about 30 s.
 - [ ] Optional, with a client that shows reactions (gamja, Goguma): a DM to a node that is on gets ✅ on the message, and one to a node that is off gets ❌ along with the notice. What you send shows up once, not twice (`echo-message`).
 - [ ] `/me waves` arrives as `* <nick> waves`. A reaction and a reply from the app show up quoted.
+- [ ] Optional, with a client that sends reactions (gamja, Goguma): reacting 👍 to a message from the app, in a channel and in a DM, shows up in the app as a reaction on that message. A second IRC client sees it as a reaction too, or as `* <you> reacted 👍 to "…"` if it doesn't show reactions.
 - [ ] A mention from the app (`@!<hex>`) shows up as the node's nick, with `<nick>:` at the start of the message, and starting an IRC message with `<nick>:` (or using the exact nick later) arrives as a mention that highlights the node in the app.
 - [ ] A message of about 450 characters arrives as 3 messages. One of about 700 is refused with a notice.
 - [ ] Messages from before the client connected, including ones you sent from IRC, are replayed on connect (with their original timestamps in WeeChat/HexChat), and again on every later connect.

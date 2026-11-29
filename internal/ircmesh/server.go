@@ -26,6 +26,7 @@ type Mesh interface {
 	State() *device.State
 	Listen(ctx context.Context, fn func(*pb.FromRadio) error) error
 	SendTextID(ctx context.Context, id uint32, text string, to, channel uint32, waitAck bool) error
+	SendReactionID(ctx context.Context, id uint32, emoji string, replyTo, to, channel uint32, waitAck bool) error
 	Refresh(ctx context.Context) error
 	EditNodeDB(ctx context.Context, op device.NodeOp, num uint32) error
 	Traceroute(ctx context.Context, to uint32, hopLimit uint32) (*device.Route, error)

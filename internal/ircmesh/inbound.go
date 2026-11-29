@@ -2,6 +2,7 @@ package ircmesh
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -74,7 +75,7 @@ func (s *Server) text(p *pb.MeshPacket) {
 		if action {
 			l = irc.CTCP("ACTION", l)
 		}
-		e := s.history.add(key, from, l, s.cfg.Now())
+		e := s.history.addEntry(histEntry{Key: key, From: from, Packet: p.GetId(), Text: l}, s.cfg.Now())
 		for _, c := range s.registered() {
 			if key.Channel < 0 || !c.parted[ch] {
 				s.deliver(c, e, "")
@@ -94,6 +95,10 @@ func (s *Server) histMessage(c *client, e histEntry, batch string) (m irc.Messag
 	}
 	m = irc.Message{Prefix: s.dir.mask(e.From), Command: "PRIVMSG", Params: []string{target, resolveMentions(e.Text, s.dir)}}
 	tags := map[string]string{}
+	if e.React != nil && c.caps[capMessageTags] {
+		m.Command, m.Params = "TAGMSG", []string{target}
+		maps.Copy(tags, reactTags(e.React.Emoji, e.React.To))
+	}
 	if c.caps[capServerTime] {
 		tags["time"] = e.At.Format(serverTimeFormat)
 	}
@@ -120,9 +125,7 @@ func (s *Server) markMessage(c *client, e histEntry, batch string) (m irc.Messag
 	if !ok {
 		return irc.Message{}, false
 	}
-	// +reply is what the react spec pairs +draft/react with; some clients
-	// still read only the older +draft/reply.
-	tags := map[string]string{"+reply": e.ID, "+draft/reply": e.ID, "+draft/react": e.Mark.Emoji}
+	tags := reactTags(e.Mark.Emoji, e.ID)
 	if c.caps[capServerTime] {
 		tags["time"] = e.Mark.At.Format(serverTimeFormat)
 	}
@@ -130,6 +133,13 @@ func (s *Server) markMessage(c *client, e histEntry, batch string) (m irc.Messag
 		tags["batch"] = batch
 	}
 	return irc.Message{Tags: tags, Prefix: s.dir.mask(e.Mark.From), Command: "TAGMSG", Params: []string{target}}, true
+}
+
+// reactTags are the tags of a reaction with emoji to the line with msgid
+// id. +reply is what the react spec pairs +draft/react with; some clients
+// still read only the older +draft/reply.
+func reactTags(emoji, id string) map[string]string {
+	return map[string]string{"+reply": id, "+draft/reply": id, "+draft/react": emoji}
 }
 
 // entryTarget is where a message of k from node from goes: the channel, or

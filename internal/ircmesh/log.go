@@ -88,6 +88,12 @@ func describePacket(p *pb.MeshPacket) string {
 	if p.GetPkiEncrypted() {
 		b.WriteString(" pki")
 	}
+	if r := d.GetReplyId(); r != 0 {
+		fmt.Fprintf(&b, " reply %08x", r)
+	}
+	if d.GetEmoji() != 0 {
+		b.WriteString(" emoji")
+	}
 	if d.GetPortnum() == pb.PortNum_TEXT_MESSAGE_APP {
 		fmt.Fprintf(&b, " %q", d.GetPayload())
 	}

@@ -212,3 +212,23 @@ func TestSendTextIDUsesTheGivenID(t *testing.T) {
 		t.Error("NewPacketID returned 0")
 	}
 }
+
+func TestSendReactionID(t *testing.T) {
+	d := fakedevice.New()
+	d.AckTexts = true
+	c := openFake(t, d)
+	if err := c.SendReactionID(context.Background(), 0xabc, "👍", 0x123, 42, 0, true); err != nil {
+		t.Fatal(err)
+	}
+	p := d.Texts()[0]
+	if p.GetId() != 0xabc || p.GetTo() != 42 || !p.GetWantAck() {
+		t.Errorf("packet %v", p)
+	}
+	if data := p.GetDecoded(); data.GetPortnum() != pb.PortNum_TEXT_MESSAGE_APP || string(data.GetPayload()) != "👍" ||
+		data.GetReplyId() != 0x123 || data.GetEmoji() != 1 {
+		t.Errorf("data %v", data)
+	}
+	if err := c.SendReactionID(context.Background(), 0xabd, "👍", 0, Broadcast, 0, false); err == nil || !strings.Contains(err.Error(), "0 is not a valid packet id to react to") {
+		t.Errorf("reply id 0: %v", err)
+	}
+}

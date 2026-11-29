@@ -26,6 +26,15 @@ type sendJob struct {
 	parts   []string
 	ids     []uint32 // packet ids, by part
 	msgids  []string // IRC msgids, by part
+	replyID uint32   // for a reaction (parts is its emoji): the packet id of the message reacted to
+}
+
+// what is what the job sends, for notices and the log.
+func (j sendJob) what() string {
+	if j.replyID != 0 {
+		return "reaction"
+	}
+	return "message"
 }
 
 // The marks on direct messages: delivered (acked by the recipient) and not.
@@ -69,46 +78,16 @@ func (s *Server) cmdPrivmsg(c *client, m irc.Message) {
 	if text == "" {
 		return
 	}
-	if i, ok := s.findChannel(target); ok && i == favChan {
-		c.queue(s.numeric(c, "404", favName, "Cannot send to channel (it lists the favourite nodes)"))
+	job, ok := s.sendTarget(c, target, "message")
+	if !ok {
 		return
-	} else if ok && i == allChan {
-		c.queue(s.numeric(c, "404", allName, "Cannot send to channel (it lists the nodes in the node DB)"))
-		return
-	}
-	job := sendJob{to: device.Broadcast}
-	if strings.HasPrefix(target, "#") {
-		i, ok := s.channelIndex(target)
-		if !ok {
-			c.queue(s.numeric(c, "403", target, "No such channel"))
-			return
-		}
-		job.channel, job.target = i, s.names[i]
-	} else {
-		num, ok := s.dir.lookup(target)
-		switch {
-		case !ok:
-			c.queue(s.numeric(c, "401", target, "No such nick/channel"))
-			return
-		case num == s.self:
-			c.queue(s.notice(me, "can't send a message to your own node"))
-			return
-		}
-		job.to, job.target = num, s.dir.nick(num)
 	}
 	parts, err := splitText(text, maxTextBytes, maxParts)
 	if err != nil {
 		c.queue(s.notice(me, err.Error()+" — not sent"))
 		return
 	}
-	if s.sendQ == nil || !s.up {
-		c.queue(s.notice(me, "mesh link is down; message not sent"))
-		return
-	}
-	// Only this handler, under s.mu, adds to the queue, so it has room
-	// until the send below.
-	if len(s.sendQ) == cap(s.sendQ) {
-		c.queue(s.notice(me, "too many messages waiting for the radio; message not sent"))
+	if !s.canQueue(c, job) {
 		return
 	}
 	job.parts = parts
@@ -116,7 +95,7 @@ func (s *Server) cmdPrivmsg(c *client, m irc.Message) {
 	for _, p := range parts {
 		id := device.NewPacketID()
 		s.recent.add(id, p)
-		e := s.history.add(job.key(), s.self, p, s.cfg.Now())
+		e := s.history.addEntry(histEntry{Key: job.key(), From: s.self, Packet: id, Text: p}, s.cfg.Now())
 		job.ids, job.msgids = append(job.ids, id), append(job.msgids, e.ID)
 		for _, other := range s.registered() {
 			if other != c || c.caps[capEchoMessage] {
@@ -125,6 +104,55 @@ func (s *Server) cmdPrivmsg(c *client, m irc.Message) {
 		}
 	}
 	s.sendQ <- job
+}
+
+// sendTarget is a job sending to IRC target: a mesh channel or a node. It
+// answers c and returns false when the target is none of those; what is
+// what c sends. The caller holds s.mu.
+func (s *Server) sendTarget(c *client, target, what string) (sendJob, bool) {
+	if i, ok := s.findChannel(target); ok && i == favChan {
+		c.queue(s.numeric(c, "404", favName, "Cannot send to channel (it lists the favourite nodes)"))
+		return sendJob{}, false
+	} else if ok && i == allChan {
+		c.queue(s.numeric(c, "404", allName, "Cannot send to channel (it lists the nodes in the node DB)"))
+		return sendJob{}, false
+	}
+	job := sendJob{to: device.Broadcast}
+	if strings.HasPrefix(target, "#") {
+		i, ok := s.channelIndex(target)
+		if !ok {
+			c.queue(s.numeric(c, "403", target, "No such channel"))
+			return sendJob{}, false
+		}
+		job.channel, job.target = i, s.names[i]
+		return job, true
+	}
+	num, ok := s.dir.lookup(target)
+	switch {
+	case !ok:
+		c.queue(s.numeric(c, "401", target, "No such nick/channel"))
+		return sendJob{}, false
+	case num == s.self:
+		c.queue(s.notice(s.selfNick(), "can't send a "+what+" to your own node"))
+		return sendJob{}, false
+	}
+	job.to, job.target = num, s.dir.nick(num)
+	return job, true
+}
+
+// canQueue reports whether job can wait for the radio, telling c why not.
+// Only the PRIVMSG and TAGMSG handlers, under s.mu, add to the queue, so
+// it has room until their send. The caller holds s.mu.
+func (s *Server) canQueue(c *client, job sendJob) bool {
+	switch {
+	case s.sendQ == nil || !s.up:
+		c.queue(s.notice(s.selfNick(), "mesh link is down; "+job.what()+" not sent"))
+		return false
+	case len(s.sendQ) == cap(s.sendQ):
+		c.queue(s.notice(s.selfNick(), "too many messages waiting for the radio; "+job.what()+" not sent"))
+		return false
+	}
+	return true
 }
 
 // key is the history key of the job's messages.
@@ -158,7 +186,7 @@ func (s *Server) sender(ctx context.Context, m Mesh, q <-chan sendJob) {
 		s.mu.Lock()
 		up := s.up
 		if !up {
-			s.toAll(s.notice(s.selfNick(), "mesh link is down; message not sent"))
+			s.toAll(s.notice(s.selfNick(), "mesh link is down; "+job.what()+" not sent"))
 		}
 		s.mu.Unlock()
 		if !up {
@@ -174,34 +202,52 @@ func (s *Server) sender(ctx context.Context, m Mesh, q <-chan sendJob) {
 			}
 			last = time.Now()
 			id, msgid := job.ids[i], job.msgids[i]
+			what := job.what()
 			if s.debugging() {
-				s.debugf("node <- from %s to %s ch %d TEXT_MESSAGE_APP id %08x %q", nodeID(s.self), nodeID(job.to), job.channel, id, part)
+				reply := ""
+				if job.replyID != 0 {
+					reply = fmt.Sprintf(" reply %08x emoji", job.replyID)
+				}
+				s.debugf("node <- from %s to %s ch %d TEXT_MESSAGE_APP id %08x%s %q", nodeID(s.self), nodeID(job.to), job.channel, id, reply, part)
+			}
+			// mark marks the line sent unless it is a reaction, which
+			// clients show on another line. The caller holds s.mu.
+			mark := func(emoji string, from uint32) {
+				if job.replyID == 0 {
+					s.setMark(job.key(), msgid, emoji, from)
+				}
 			}
 			s.wg.Add(1)
 			go func() {
 				defer s.wg.Done()
 				ctx, cancel := context.WithTimeout(ctx, s.cfg.AckTimeout)
 				defer cancel()
+				send := func(to, channel uint32) error {
+					if job.replyID != 0 {
+						return m.SendReactionID(ctx, id, part, job.replyID, to, channel, true)
+					}
+					return m.SendTextID(ctx, id, part, to, channel, true)
+				}
 				if job.to != device.Broadcast {
-					err := m.SendTextID(ctx, id, part, job.to, 0, true)
+					err := send(job.to, 0)
 					if err != nil && (errors.Is(err, context.Canceled) || closing(ctx)) {
 						return
 					}
 					s.mu.Lock()
 					defer s.mu.Unlock()
 					if err != nil {
-						s.verbosef("message to %s (id %08x) not delivered: %v", job.target, id, err)
-						s.toAll(s.notice(s.selfNick(), fmt.Sprintf("message to %s not delivered (%v): %q", job.target, err, quote(resolveMentions(part, s.dir)))))
-						s.setMark(job.key(), msgid, markFailed, s.self)
+						s.verbosef("%s to %s (id %08x) not delivered: %v", what, job.target, id, err)
+						s.toAll(s.notice(s.selfNick(), fmt.Sprintf("%s to %s not delivered (%v): %q", what, job.target, err, quote(resolveMentions(part, s.dir)))))
+						mark(markFailed, s.self)
 						return
 					}
-					s.verbosef("message to %s (id %08x) delivered", job.target, id)
-					s.setMark(job.key(), msgid, markDelivered, job.to)
+					s.verbosef("%s to %s (id %08x) delivered", what, job.target, id)
+					mark(markDelivered, job.to)
 					return
 				}
 				// A channel message is marked once the node hears a neighbour
 				// relay it (the firmware's implicit ack): it reached the mesh.
-				err := m.SendTextID(ctx, id, part, device.Broadcast, uint32(job.channel), true)
+				err := send(device.Broadcast, uint32(job.channel))
 				if err != nil && (errors.Is(err, context.Canceled) || closing(ctx)) {
 					return
 				}
@@ -211,19 +257,19 @@ func (s *Server) sender(ctx context.Context, m Mesh, q <-chan sendJob) {
 				isReply := errors.As(err, &reply)
 				switch {
 				case err == nil:
-					s.verbosef("message to %s (id %08x): relayed by a neighbour (implicit ack)", job.target, id)
-					s.setMark(job.key(), msgid, markDelivered, s.self)
+					s.verbosef("%s to %s (id %08x): relayed by a neighbour (implicit ack)", what, job.target, id)
+					mark(markDelivered, s.self)
 				case errors.Is(err, device.ErrNoAck), isReply && reply.Reason == pb.Routing_MAX_RETRANSMIT:
 					// The packet went out; no neighbour was heard relaying
 					// it. That is not a failure: neighbours may still have
 					// received it without relaying (client_mute, for one).
-					s.verbosef("message to %s (id %08x): no relay heard", job.target, id)
+					s.verbosef("%s to %s (id %08x): no relay heard", what, job.target, id)
 				case isReply:
 					// It went out; only the mesh's reply says delivery failed.
-					s.verbosef("message to %s (id %08x): NAK: %v", job.target, id, err)
+					s.verbosef("%s to %s (id %08x): NAK: %v", what, job.target, id, err)
 					s.toChannel(job.channel, s.notice(job.target, err.Error()))
 				default:
-					s.verbosef("message to %s (id %08x) not sent: %v", job.target, id, err)
+					s.verbosef("%s to %s (id %08x) not sent: %v", what, job.target, id, err)
 					s.toChannel(job.channel, s.notice(job.target, "not sent: "+err.Error()))
 				}
 			}()

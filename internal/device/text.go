@@ -52,10 +52,26 @@ func NewPacketID() uint32 { return randomID() }
 // SendTextID is SendText with the packet id chosen by the caller, so it can
 // recognise replies and reactions to the message.
 func (c *Client) SendTextID(ctx context.Context, id uint32, text string, to uint32, channel uint32, waitAck bool) error {
+	return c.sendText(ctx, id, &pb.Data{Portnum: pb.PortNum_TEXT_MESSAGE_APP, Payload: []byte(text)}, to, channel, waitAck)
+}
+
+// SendReactionID reacts with emoji to the message with packet id replyTo,
+// sent to node to or on channel, as the Meshtastic apps' tapbacks do: a
+// text message flagged as an emoji, replying to that message. It is
+// otherwise SendTextID.
+func (c *Client) SendReactionID(ctx context.Context, id uint32, emoji string, replyTo uint32, to uint32, channel uint32, waitAck bool) error {
+	if replyTo == 0 {
+		return errors.New("0 is not a valid packet id to react to")
+	}
+	return c.sendText(ctx, id, &pb.Data{Portnum: pb.PortNum_TEXT_MESSAGE_APP, Payload: []byte(emoji), ReplyId: replyTo, Emoji: 1}, to, channel, waitAck)
+}
+
+// sendText sends text packet data with packet id id, as SendTextID.
+func (c *Client) sendText(ctx context.Context, id uint32, data *pb.Data, to uint32, channel uint32, waitAck bool) error {
 	if id == 0 {
 		return errors.New("0 is not a valid packet id")
 	}
-	if n := len([]byte(text)); n > int(pb.Constants_DATA_PAYLOAD_LEN) {
+	if n := len(data.GetPayload()); n > int(pb.Constants_DATA_PAYLOAD_LEN) {
 		return fmt.Errorf("text is %d bytes; the limit is %d", n, int(pb.Constants_DATA_PAYLOAD_LEN))
 	}
 	if to == 0 {
@@ -73,15 +89,12 @@ func (c *Client) SendTextID(ctx context.Context, id uint32, text string, to uint
 	}
 	l := c.current()
 	pkt := &pb.MeshPacket{
-		To:       to,
-		Channel:  channel,
-		Id:       id,
-		WantAck:  direct || waitAck,
-		HopLimit: c.hopLimit(),
-		PayloadVariant: &pb.MeshPacket_Decoded{Decoded: &pb.Data{
-			Portnum: pb.PortNum_TEXT_MESSAGE_APP,
-			Payload: []byte(text),
-		}},
+		To:             to,
+		Channel:        channel,
+		Id:             id,
+		WantAck:        direct || waitAck,
+		HopLimit:       c.hopLimit(),
+		PayloadVariant: &pb.MeshPacket_Decoded{Decoded: data},
 	}
 	if err := c.send(ctx, &pb.ToRadio{PayloadVariant: &pb.ToRadio_Packet{Packet: pkt}}); err != nil {
 		if responses != nil {

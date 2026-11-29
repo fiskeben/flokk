@@ -1,10 +1,12 @@
 package ircmesh
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -26,12 +28,22 @@ type histKey struct {
 // sender's node number rather than its nick, so it reads with the nicks
 // nodes have when it is replayed.
 type histEntry struct {
-	ID   string    // the msgid tag
-	At   time.Time // UTC, whole milliseconds, unique and increasing
-	Key  histKey
-	From uint32
-	Text string // the mesh text with mention tokens; a CTCP ACTION for reactions
-	Mark *mark  // the delivery status of a line sent from IRC; nil: none
+	ID     string    // the msgid tag: prefix, counter and, with a packet, "." and its id in hex
+	At     time.Time // UTC, whole milliseconds, unique and increasing
+	Key    histKey
+	From   uint32
+	Packet uint32    // the id of the mesh packet the line came in or went out in; 0: none
+	Text   string    // the mesh text with mention tokens; a CTCP ACTION for reactions
+	Mark   *mark     // the delivery status of a line sent from IRC; nil: none
+	React  *reaction // a reaction sent from IRC; nil: none
+}
+
+// reaction is a reaction sent from IRC to a line, shown as an IRCv3
+// reaction (+draft/react) to clients that take tags and as its entry's Text
+// to the others.
+type reaction struct {
+	Emoji string
+	To    string // the msgid of the line reacted to
 }
 
 // mark is a line's delivery status, shown to clients as an IRCv3 reaction
@@ -62,21 +74,29 @@ func newHistory(perKey int, prefix string) *history {
 // millisecond the server-time tag has, moved past the last line's so that
 // a timestamp names one line.
 func (h *history) add(k histKey, from uint32, text string, at time.Time) histEntry {
+	return h.addEntry(histEntry{Key: k, From: from, Text: text}, at)
+}
+
+// addEntry is add for line e, whose ID and At it sets.
+func (h *history) addEntry(e histEntry, at time.Time) histEntry {
 	at = at.UTC().Truncate(time.Millisecond)
 	if !at.After(h.last) {
 		at = h.last.Add(time.Millisecond)
 	}
 	h.last = at
 	h.seq++
-	e := histEntry{ID: h.prefix + strconv.FormatUint(h.seq, 10), At: at, Key: k, From: from, Text: text}
+	e.ID, e.At = h.prefix+strconv.FormatUint(h.seq, 10), at
+	if e.Packet != 0 {
+		e.ID += fmt.Sprintf(".%08x", e.Packet)
+	}
 	if h.perKey <= 0 {
 		return e
 	}
-	es := append(h.byKey[k], e)
+	es := append(h.byKey[e.Key], e)
 	if len(es) > h.perKey {
 		es = slices.Delete(es, 0, len(es)-h.perKey)
 	}
-	h.byKey[k] = es
+	h.byKey[e.Key] = es
 	return e
 }
 
@@ -106,6 +126,18 @@ func (h *history) find(id string) (histEntry, bool) {
 		}
 	}
 	return histEntry{}, false
+}
+
+// msgidPacket is the packet id a msgid ends in, as ".1bf0411d", so a
+// line's packet is known after the history has dropped it or the server
+// has restarted.
+func msgidPacket(id string) (uint32, bool) {
+	i := strings.LastIndexByte(id, '.')
+	if i < 0 || len(id)-i-1 != 8 {
+		return 0, false
+	}
+	n, err := strconv.ParseUint(id[i+1:], 16, 32)
+	return uint32(n), err == nil && n != 0
 }
 
 // setMark sets the mark of line id of k, if it is kept.
