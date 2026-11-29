@@ -6,6 +6,7 @@ package ircmesh
 import (
 	"cmp"
 	"fmt"
+	"regexp"
 	"strings"
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
@@ -55,14 +56,20 @@ func cut(s string, n int) string {
 	return s
 }
 
+// defaultLongName matches the long name firmware gives a node that was
+// never named: Meshtastic and 4 hex digits of its MAC address.
+var defaultLongName = regexp.MustCompile(`^Meshtastic [0-9a-fA-F]{4}$`)
+
 // baseNick is the nick a node asks for: its short name, else its long name
 // (spaces as _), or the other way round with long, else n and the last 4
-// hex digits of its number, each stripped to what IRC allows.
+// hex digits of its number, each stripped to what IRC allows. With long, a
+// node still on the firmware's default long name goes by its short name,
+// which is the same 4 hex digits without "Meshtastic".
 func baseNick(u *pb.User, num uint32, long bool) string {
 	short := keep(u.GetShortName(), nickRune)
 	longName := keep(strings.ReplaceAll(u.GetLongName(), " ", "_"), nickRune)
 	n := cmp.Or(short, longName)
-	if long {
+	if long && !defaultLongName.MatchString(u.GetLongName()) {
 		n = cmp.Or(longName, short)
 	}
 	if n == "" {

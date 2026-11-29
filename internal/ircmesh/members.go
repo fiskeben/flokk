@@ -40,11 +40,10 @@ type membership struct {
 	heardAt map[memberKey]time.Time
 }
 
-// change is a membership that ended; Last means the node has none left.
+// change is a membership that ended.
 type change struct {
 	Node    uint32
 	Channel int
-	Last    bool
 }
 
 func newMembership(active time.Duration) *membership {
@@ -74,9 +73,6 @@ func (m *membership) expire(now time.Time) []change {
 	slices.SortFunc(out, func(a, b change) int {
 		return cmp.Or(cmp.Compare(a.Node, b.Node), cmp.Compare(a.Channel, b.Channel))
 	})
-	for i := range out {
-		out[i].Last = len(m.channels(out[i].Node)) == 0
-	}
 	return out
 }
 

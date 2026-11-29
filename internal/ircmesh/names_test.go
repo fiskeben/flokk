@@ -48,7 +48,9 @@ func TestBaseNickLong(t *testing.T) {
 		want string
 	}{
 		{&pb.User{ShortName: "AS02", LongName: "Arve Tak"}, 1, "Arve_Tak"},
-		{&pb.User{ShortName: "1d2f", LongName: "Meshtastic 1d2f"}, 1, "Meshtastic_1d2f"},
+		{&pb.User{ShortName: "1d2f", LongName: "Meshtastic 1d2f"}, 1, "_1d2f"}, // never named: the short name
+		{&pb.User{ShortName: "🥸", LongName: "Meshtastic 1d2f"}, 1, "Meshtastic_1d2f"},
+		{&pb.User{ShortName: "MT", LongName: "Meshtastic Base"}, 1, "Meshtastic_Base"},
 		{&pb.User{ShortName: "AS02"}, 1, "AS02"},
 		{&pb.User{ShortName: "AS02", LongName: "🙂"}, 1, "AS02"},
 		{&pb.User{ShortName: "🥸", LongName: "🙂"}, 0xab2c9b0a, "n9b0a"},

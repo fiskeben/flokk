@@ -2,6 +2,7 @@ package ircmesh
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -28,6 +29,7 @@ const (
 type client struct {
 	s      *Server
 	conn   net.Conn
+	addr   string      // the remote address, for the log
 	out    chan string // lines to write; "" closes the connection
 	done   chan struct{}
 	once   sync.Once
@@ -99,15 +101,17 @@ func (c *client) queueLine(l string) {
 // hangUp sends ERROR and closes the connection once it is written. The
 // caller holds s.mu.
 func (c *client) hangUp(reason string) {
+	c.s.verbosef("%s: closing: %s", c.addr, reason)
 	c.queue(irc.Message{Command: "ERROR", Params: []string{reason}})
 	c.queueLine("")
 }
 
 // serveClient runs one IRC connection until it closes or ctx ends.
 func (s *Server) serveClient(ctx context.Context, conn net.Conn) {
-	c := &client{s: s, conn: conn, out: make(chan string, sendQueue), done: make(chan struct{}),
+	c := &client{s: s, conn: conn, addr: conn.RemoteAddr().String(), out: make(chan string, sendQueue), done: make(chan struct{}),
 		parted: map[int]bool{}, caps: map[string]bool{}}
 	c.heard.Store(time.Now().UnixNano())
+	s.verbosef("%s: connected", c.addr)
 	s.mu.Lock()
 	s.clients[c] = struct{}{}
 	s.mu.Unlock()
@@ -116,6 +120,7 @@ func (s *Server) serveClient(ctx context.Context, conn net.Conn) {
 		delete(s.clients, c)
 		s.mu.Unlock()
 		c.close()
+		s.verbosef("%s: disconnected", c.addr)
 	}()
 	go c.writeLoop()
 	go c.watchdog()
@@ -131,7 +136,11 @@ func (s *Server) serveClient(ctx context.Context, conn net.Conn) {
 		}
 		m, err := irc.Parse(line)
 		if err != nil {
+			s.debugf("%s <- %s (unparseable)", c.addr, line)
 			continue
+		}
+		if s.debugging() {
+			s.debugf("%s <- %s", c.addr, logLine(line, m))
 		}
 		s.mu.Lock()
 		s.handle(c, m)
@@ -149,6 +158,7 @@ func (c *client) writeLoop() {
 				c.close()
 				return
 			}
+			c.s.debugf("%s -> %s", c.addr, l)
 			c.conn.SetWriteDeadline(time.Now().Add(writeTimeout))
 			if _, err := c.conn.Write([]byte(l + "\r\n")); err != nil {
 				c.close()
@@ -371,11 +381,19 @@ func (s *Server) tryRegister(c *client) {
 		return
 	}
 	if s.cfg.Password != "" && c.pass != s.cfg.Password {
+		s.verbosef("%s: wrong password", c.addr)
 		c.queue(s.numeric(c, "464", "Password incorrect"))
 		c.hangUp("Closing link (bad password)")
 		return
 	}
 	c.registered = true
+	var caps []string
+	for _, cp := range offeredCaps {
+		if c.caps[cp] {
+			caps = append(caps, cp)
+		}
+	}
+	s.verbosef("%s: registered as %s (capabilities: %s)", c.addr, c.nick, cmp.Or(strings.Join(caps, " "), "none"))
 	s.welcome(c)
 }
 

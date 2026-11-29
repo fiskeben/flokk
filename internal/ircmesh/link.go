@@ -65,6 +65,7 @@ func (s *Server) linkDown(cause error) {
 		return
 	}
 	s.up, s.downSince = false, s.cfg.Now()
+	s.verbosef("mesh link down: %v", cause)
 	s.toAll(s.notice(s.selfNick(), fmt.Sprintf("mesh link down (%v); reconnecting", cause)))
 }
 
@@ -74,6 +75,7 @@ func (s *Server) linkUp() {
 		return
 	}
 	s.up = true
+	s.verbosef("mesh link back up after %s", s.cfg.Now().Sub(s.downSince).Round(time.Second))
 	s.members.shift(s.cfg.Now().Sub(s.downSince))
 	s.dirty = true
 	s.toAll(s.notice(s.selfNick(), "mesh link back up"))
@@ -88,7 +90,7 @@ func (s *Server) superviseMesh(ctx context.Context, m Mesh) {
 		q := make(chan sendJob, sendQueueLen)
 		eq := make(chan nodeEdit, editQueueLen)
 		s.mu.Lock()
-		s.mesh, s.sendQ, s.editQ = m, q, eq
+		s.mesh, s.sendQ, s.editQ, s.meshCtx = m, q, eq, mctx
 		s.mu.Unlock()
 		var wg sync.WaitGroup
 		wg.Add(3)
@@ -106,6 +108,9 @@ func (s *Server) superviseMesh(ctx context.Context, m Mesh) {
 		}()
 		err := m.Listen(mctx, func(fr *pb.FromRadio) error {
 			if p := fr.GetPacket(); p != nil {
+				if s.debugging() {
+					s.debugf("node -> %s", describePacket(p))
+				}
 				s.mu.Lock()
 				s.packet(p)
 				s.mu.Unlock()
@@ -115,7 +120,7 @@ func (s *Server) superviseMesh(ctx context.Context, m Mesh) {
 		cancel()
 		wg.Wait()
 		s.mu.Lock()
-		s.sendQ, s.editQ = nil, nil
+		s.sendQ, s.editQ, s.meshCtx = nil, nil, nil
 		s.dropQueued(q)
 		s.dropEdits(eq)
 		if ctx.Err() != nil {
@@ -187,6 +192,7 @@ func (s *Server) refresher(ctx context.Context, m Mesh) {
 			}
 			continue
 		}
+		s.verbosef("re-read the node's state")
 		st := m.State()
 		s.mu.Lock()
 		s.syncState(st, "")
@@ -213,13 +219,18 @@ func (s *Server) ager(ctx context.Context) {
 // favourites. by is the mask of whoever changed the favourites, or "" when
 // they changed on the node. The caller holds s.mu.
 func (s *Server) syncState(st *device.State, by string) {
-	old, oldFav := maps.Clone(s.names), s.favorites
+	old, oldFav, oldDB := maps.Clone(s.names), s.favorites, s.dbNodes
 	s.nickChanges(s.applyState(st))
 	selfMask := s.dir.mask(s.self)
 	for _, i := range slices.Sorted(maps.Keys(old)) {
 		name := old[i]
 		if s.names[i] == name {
 			continue
+		}
+		if now, ok := s.names[i]; ok {
+			s.verbosef("channel %d renamed from %s to %s", i, name, now)
+		} else {
+			s.verbosef("channel %d (%s) removed", i, name)
 		}
 		for _, c := range s.registered() {
 			if !c.parted[i] {
@@ -239,6 +250,9 @@ func (s *Server) syncState(st *device.State, by string) {
 		if old[i] == s.names[i] {
 			continue
 		}
+		if _, renamed := old[i]; !renamed {
+			s.verbosef("channel %d (%s) added", i, s.names[i])
+		}
 		for _, c := range s.registered() {
 			if !c.parted[i] {
 				s.joinBurst(c, i)
@@ -246,4 +260,5 @@ func (s *Server) syncState(st *device.State, by string) {
 		}
 	}
 	s.favoriteChanges(oldFav, by)
+	s.dbNodeChanges(oldDB)
 }

@@ -138,11 +138,12 @@ func TestAgingPartsAndQuits(t *testing.T) {
 	h := newHarness(t, withNodes(newFake()), func(c *Config) { c.Now = clk.now })
 	c := h.dial(t)
 	c.register("foo")
+	c.send("PART &AllNodes") // else AS02 stays there for this client
 	h.d.Inject(rx(arveNum, 0, "hi"))
 	c.expect(`PRIVMSG #LongFast :?hi$`)
-	clk.advance(23*time.Hour + 30*time.Minute)
+	clk.advance(5*time.Hour + 30*time.Minute)
 	h.srv.age()
-	c.expect(`^:AS02!1bf0411d@mesh PART #Ryfylke :not heard on this channel for 24h$`)
+	c.expect(`^:AS02!1bf0411d@mesh PART #Ryfylke :not heard on this channel for 6h$`)
 	c.expectNone(` QUIT `, 100*time.Millisecond)
 	clk.advance(time.Hour)
 	h.srv.age()
@@ -277,9 +278,9 @@ func TestRenewedMembershipIsSaved(t *testing.T) {
 		h.close()
 	}
 	run("first") // joins #LongFast; saved
-	clk.advance(20 * time.Hour)
-	run("again")                // renews the membership only
-	clk.advance(10 * time.Hour) // 30 h after the first, 10 h after the last
+	clk.advance(5 * time.Hour)
+	run("again")               // renews the membership only
+	clk.advance(4 * time.Hour) // 9 h after the first, 4 h after the last
 	h := startHarness(t, d, cfg)
 	h.srv.age()
 	c := h.dial(t)

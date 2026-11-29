@@ -94,7 +94,7 @@ func TestLongNicks(t *testing.T) {
 	c.expect(` 353 Ricco_F = #Ryfylke :Ricco_F Arve_Tak$`)
 }
 
-func TestShortNicksByDefault(t *testing.T) {
+func TestShortNicks(t *testing.T) {
 	d := withNodes(newFake())
 	d.Owner.ShortName, d.Owner.LongName = "RF", "Ricco F"
 	h := newHarness(t, d, nil)

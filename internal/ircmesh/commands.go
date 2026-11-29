@@ -125,6 +125,8 @@ func (s *Server) cmdTopic(c *client, m irc.Message) {
 		c.queue(s.numeric(c, "403", m.Params[0], "No such channel"))
 	case len(m.Params) > 1 && i == favChan:
 		c.queue(s.numeric(c, "482", favName, "The topic counts the favourite nodes and can't be set"))
+	case len(m.Params) > 1 && i == allChan:
+		c.queue(s.numeric(c, "482", allName, "The topic counts the nodes in the node DB and can't be set"))
 	case len(m.Params) > 1:
 		c.queue(s.numeric(c, "482", s.names[i], "The topic describes the channel on the node and can't be set"))
 	default:

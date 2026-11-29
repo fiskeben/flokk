@@ -72,6 +72,9 @@ func (s *Server) cmdPrivmsg(c *client, m irc.Message) {
 	if i, ok := s.findChannel(target); ok && i == favChan {
 		c.queue(s.numeric(c, "404", favName, "Cannot send to channel (it lists the favourite nodes)"))
 		return
+	} else if ok && i == allChan {
+		c.queue(s.numeric(c, "404", allName, "Cannot send to channel (it lists the nodes in the node DB)"))
+		return
 	}
 	job := sendJob{to: device.Broadcast}
 	if strings.HasPrefix(target, "#") {
@@ -109,6 +112,7 @@ func (s *Server) cmdPrivmsg(c *client, m irc.Message) {
 		return
 	}
 	job.parts = parts
+	s.verbosef("%s: message to %s, %d %s", c.addr, job.target, len(parts), plural(len(parts), "part", "parts"))
 	for _, p := range parts {
 		id := device.NewPacketID()
 		s.recent.add(id, p)
@@ -170,6 +174,9 @@ func (s *Server) sender(ctx context.Context, m Mesh, q <-chan sendJob) {
 			}
 			last = time.Now()
 			id, msgid := job.ids[i], job.msgids[i]
+			if s.debugging() {
+				s.debugf("node <- from %s to %s ch %d TEXT_MESSAGE_APP id %08x %q", nodeID(s.self), nodeID(job.to), job.channel, id, part)
+			}
 			s.wg.Add(1)
 			go func() {
 				defer s.wg.Done()
@@ -183,10 +190,12 @@ func (s *Server) sender(ctx context.Context, m Mesh, q <-chan sendJob) {
 					s.mu.Lock()
 					defer s.mu.Unlock()
 					if err != nil {
+						s.verbosef("message to %s (id %08x) not delivered: %v", job.target, id, err)
 						s.toAll(s.notice(s.selfNick(), fmt.Sprintf("message to %s not delivered (%v): %q", job.target, err, quote(resolveMentions(part, s.dir)))))
 						s.setMark(job.key(), msgid, markFailed, s.self)
 						return
 					}
+					s.verbosef("message to %s (id %08x) delivered", job.target, id)
 					s.setMark(job.key(), msgid, markDelivered, job.to)
 					return
 				}
@@ -202,15 +211,19 @@ func (s *Server) sender(ctx context.Context, m Mesh, q <-chan sendJob) {
 				isReply := errors.As(err, &reply)
 				switch {
 				case err == nil:
+					s.verbosef("message to %s (id %08x): relayed by a neighbour (implicit ack)", job.target, id)
 					s.setMark(job.key(), msgid, markDelivered, s.self)
 				case errors.Is(err, device.ErrNoAck), isReply && reply.Reason == pb.Routing_MAX_RETRANSMIT:
 					// The packet went out; no neighbour was heard relaying
 					// it. That is not a failure: neighbours may still have
 					// received it without relaying (client_mute, for one).
+					s.verbosef("message to %s (id %08x): no relay heard", job.target, id)
 				case isReply:
 					// It went out; only the mesh's reply says delivery failed.
+					s.verbosef("message to %s (id %08x): NAK: %v", job.target, id, err)
 					s.toChannel(job.channel, s.notice(job.target, err.Error()))
 				default:
+					s.verbosef("message to %s (id %08x) not sent: %v", job.target, id, err)
 					s.toChannel(job.channel, s.notice(job.target, "not sent: "+err.Error()))
 				}
 			}()

@@ -34,22 +34,28 @@ func init() {
 }
 
 // channels is the channel indexes clients join: the node's enabled
-// channels, ascending, then &Favorites. The caller holds s.mu.
-func (s *Server) channels() []int { return append(s.indexes(), favChan) }
+// channels, ascending, then &Favorites and &AllNodes. The caller holds s.mu.
+func (s *Server) channels() []int { return append(s.indexes(), favChan, allChan) }
 
 // chanName is channel index i's name. The caller holds s.mu.
 func (s *Server) chanName(i int) string {
-	if i == favChan {
+	switch i {
+	case favChan:
 		return favName
+	case allChan:
+		return allName
 	}
 	return s.names[i]
 }
 
 // findChannel finds a channel clients can join by name, ignoring case: one
-// of the node's or &Favorites. The caller holds s.mu.
+// of the node's, &Favorites or &AllNodes. The caller holds s.mu.
 func (s *Server) findChannel(name string) (int, bool) {
-	if irc.Fold(name) == irc.Fold(favName) {
+	switch irc.Fold(name) {
+	case irc.Fold(favName):
 		return favChan, true
+	case irc.Fold(allName):
+		return allChan, true
 	}
 	return s.channelIndex(name)
 }
@@ -60,10 +66,14 @@ func isChannel(target string) bool {
 }
 
 // chanMembers is the nodes in channel index i, sorted: those heard there
-// lately, or the favourites for &Favorites. The caller holds s.mu.
+// lately, the favourites for &Favorites, or the node DB for &AllNodes. The
+// caller holds s.mu.
 func (s *Server) chanMembers(i int) []uint32 {
-	if i == favChan {
+	switch i {
+	case favChan:
 		return slices.Sorted(maps.Keys(s.favorites))
+	case allChan:
+		return s.dbMembers()
 	}
 	return s.members.members(i)
 }
@@ -75,13 +85,19 @@ func (s *Server) nodeChannels(num uint32) []int {
 	if s.favorites[num] {
 		chans = append(chans, favChan)
 	}
+	if s.dbNodes[num] {
+		chans = append(chans, allChan)
+	}
 	return chans
 }
 
 // chanTopic is channel index i's topic. The caller holds s.mu.
 func (s *Server) chanTopic(i int) string {
-	if i == favChan {
+	switch i {
+	case favChan:
 		return s.favTopic()
+	case allChan:
+		return s.allTopic()
 	}
 	return channelTopic(s.chans[i], s.lora)
 }
@@ -99,10 +115,10 @@ func (s *Server) favTopic() string {
 		len(s.favorites), heard, s.activeText())
 }
 
-// chanModes is channel index i's modes, for 324: &Favorites is moderated,
-// as nobody can talk there.
+// chanModes is channel index i's modes, for 324: &Favorites and &AllNodes
+// are moderated, as nobody can talk there.
 func chanModes(i int) string {
-	if i == favChan {
+	if isLocal(i) {
 		return "+mnt"
 	}
 	return "+nt"
@@ -144,7 +160,7 @@ func (s *Server) channelMode(c *client, i int, modes string, args []string) {
 			changes = append(changes, voice{add, args[0]})
 			args = args[1:]
 		default:
-			if i == favChan {
+			if isLocal(i) {
 				c.queue(s.numeric(c, "482", name, "Only +v and -v (favourite nodes) can be changed here"))
 			} else {
 				c.queue(s.numeric(c, "482", name, "Channel modes follow the node and can't be changed"))
@@ -179,6 +195,9 @@ func (s *Server) cmdInvite(c *client, m irc.Message) {
 	case !ok:
 		c.queue(s.numeric(c, "403", target, "No such channel"))
 		return
+	case i == allChan:
+		c.queue(s.numeric(c, "482", allName, "Nodes are in "+allName+" while they are in the node DB"))
+		return
 	case i != favChan:
 		c.queue(s.numeric(c, "482", s.chanName(i), "Nodes join the node's channels by being heard there"))
 		return
@@ -203,6 +222,9 @@ func (s *Server) cmdKick(c *client, m irc.Message) {
 	switch {
 	case !ok:
 		c.queue(s.numeric(c, "403", m.Params[0], "No such channel"))
+		return
+	case i == allChan:
+		c.queue(s.numeric(c, "482", allName, "Nodes are in "+allName+" while they are in the node DB"))
 		return
 	case i != favChan:
 		c.queue(s.numeric(c, "482", s.chanName(i), "Nodes leave the node's channels when they aren't heard there"))
@@ -268,6 +290,7 @@ func (s *Server) editor(ctx context.Context, m Mesh, q <-chan nodeEdit) {
 			return
 		case e = <-q:
 		}
+		s.debugf("node <- %s %s", e.op, nodeID(e.num))
 		ectx, cancel := context.WithTimeout(ctx, editTimeout)
 		err := m.EditNodeDB(ectx, e.op, e.num)
 		cancel()
@@ -326,8 +349,12 @@ func (s *Server) favoriteChanges(old map[uint32]bool, by string) {
 				s.toChannel(i, irc.Message{Prefix: src, Command: "MODE", Params: []string{name, mode, s.dir.nick(num)}})
 			}
 		}
+		if s.dbNodes[num] {
+			s.toChannel(allChan, irc.Message{Prefix: src, Command: "MODE", Params: []string{allName, mode, s.dir.nick(num)}})
+		}
 	}
 	for _, num := range removed {
+		s.verbosef("%s is no longer a favourite", s.dir.nick(num))
 		const why = "no longer a favourite"
 		if by != "" {
 			s.toChannel(favChan, irc.Message{Prefix: by, Command: "KICK", Params: []string{favName, s.dir.nick(num), why}})
@@ -337,6 +364,7 @@ func (s *Server) favoriteChanges(old map[uint32]bool, by string) {
 		voice(num, "-v")
 	}
 	for _, num := range added {
+		s.verbosef("%s is a favourite", s.dir.nick(num))
 		s.toChannel(favChan, irc.Message{Prefix: s.dir.mask(num), Command: "JOIN", Params: []string{favName}})
 		s.toChannel(favChan, irc.Message{Prefix: src, Command: "MODE", Params: []string{favName, "+v", s.dir.nick(num)}})
 		voice(num, "+v")

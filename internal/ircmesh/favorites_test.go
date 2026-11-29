@@ -53,7 +53,7 @@ func TestWelcomeAdvertisesVoiceAndLocalChannels(t *testing.T) {
 	c.expect(`^:ircmesh 004 Ricco ircmesh test i mntv :?v$`)
 	c.expect(`^:ircmesh 005 Ricco CHANTYPES=#& PREFIX=\(v\)\+ CHANMODES=b,,,mnt `)
 	c.expect(`^:Ricco!ab2c9b0a@mesh JOIN :?&Favorites$`)
-	c.expect(` 332 Ricco &Favorites :favourite nodes · 0 on the node · 0 heard in the last 24h · `)
+	c.expect(` 332 Ricco &Favorites :favourite nodes · 0 on the node · 0 heard in the last 6h · `)
 	c.expect(` 353 Ricco = &Favorites :?Ricco$`)
 }
 
@@ -66,7 +66,7 @@ func TestFavoritesAreVoiced(t *testing.T) {
 	c.send("NAMES &favorites")
 	c.expect(` 353 Ricco = &Favorites :Ricco \+OLD \+AS02$`)
 	c.send("TOPIC &Favorites")
-	c.expect(` 332 Ricco &Favorites :favourite nodes · 2 on the node · 1 heard in the last 24h · /invite or /kick to change$`)
+	c.expect(` 332 Ricco &Favorites :favourite nodes · 2 on the node · 1 heard in the last 6h · /invite or /kick to change$`)
 	c.send("MODE &Favorites")
 	c.expect(` 324 Ricco &Favorites :?\+mnt$`)
 	c.send("LIST")
@@ -77,9 +77,9 @@ func TestFavoritesAreVoiced(t *testing.T) {
 	c.send("WHO AS02")
 	c.expect(` 352 Ricco \* 1bf0411d mesh ircmesh AS02 H :0 Arve Tak$`)
 	c.send("WHOIS AS02")
-	c.expect(` 319 Ricco AS02 :\+#Ryfylke \+&Favorites$`)
+	c.expect(` 319 Ricco AS02 :\+#Ryfylke \+&Favorites \+&AllNodes$`)
 	c.send("WHOIS Ricco")
-	c.expect(` 319 Ricco Ricco :#LongFast #Ryfylke &Favorites$`)
+	c.expect(` 319 Ricco Ricco :#LongFast #Ryfylke &Favorites &AllNodes$`)
 }
 
 func TestModeVoiceChangesFavorite(t *testing.T) {
@@ -109,6 +109,7 @@ func TestModeVoiceSeveralAndNoOps(t *testing.T) {
 	c.send("MODE &Favorites +vv AS02 OLD")
 	c.expect(`MODE &Favorites \+v :?AS02$`)
 	c.expect(`MODE &Favorites \+v :?OLD$`)
+	c.expect(`MODE &AllNodes \+v :?OLD$`)
 	n := len(h.d.Received())
 	c.send("MODE #Ryfylke +v AS02") // already a favourite: nothing to do
 	c.expectNone(` MODE `, 300*time.Millisecond)
@@ -211,9 +212,9 @@ func TestFavoriteAgesOutWithoutQuitting(t *testing.T) {
 	h := newHarness(t, withFavorites(), func(c *Config) { c.Now = clk.now })
 	c := h.dial(t)
 	c.register("foo")
-	clk.advance(24 * time.Hour)
+	clk.advance(6 * time.Hour)
 	h.srv.age()
-	c.expect(`^:AS02!1bf0411d@mesh PART #Ryfylke :not heard on this channel for 24h$`)
+	c.expect(`^:AS02!1bf0411d@mesh PART #Ryfylke :not heard on this channel for 6h$`)
 	c.expectNone(` QUIT `, 100*time.Millisecond)
 	c.send("NAMES &Favorites")
 	c.expect(` 353 Ricco = &Favorites :Ricco \+OLD \+AS02$`)

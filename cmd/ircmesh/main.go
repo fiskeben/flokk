@@ -95,10 +95,12 @@ func run(ctx context.Context, args []string, d deps) error {
 	tlsCert := fs.String("tls-cert", "", "serve TLS with this certificate (PEM; needs --tls-key)")
 	tlsKey := fs.String("tls-key", "", "private key for --tls-cert (PEM)")
 	passFile := fs.String("password-file", "", "file holding the password clients must send (also MESHTASTIK_IRC_PASSWORD)")
-	active := fs.Duration("active", 24*time.Hour, "how long a node stays in a channel without being heard there")
-	longNicks := fs.Bool("long-nicks", false, "use nodes' long names as nicks instead of their short names")
+	active := fs.Duration("active", 6*time.Hour, "how long a node stays in a channel without being heard there")
+	longNicks := fs.Bool("long-nicks", true, "use nodes' long names as nicks (--long-nicks=false: their short names)")
 	history := fs.Int("history", 100, "messages kept per channel and per person for clients that connect later (0 = none)")
 	telemetry := fs.Duration("telemetry", time.Hour, "how often to post the node's telemetry to the server window (0 = never)")
+	verbose := fs.Bool("verbose", false, "log activity to stderr: clients, the node link, messages sent and received (without their text), nodes joining and leaving")
+	debug := fs.Bool("debug", false, "log everything -verbose does, plus every IRC line and every packet; this logs message contents")
 	var sel nodeconn.Selection
 	fs.StringVar(&sel.Device, "device", "", "named device to serve (see meshtastik device list)")
 	fs.StringVar(&sel.Flags.Port, "port", "", "serial port of the node")
@@ -149,6 +151,13 @@ func run(ctx context.Context, args []string, d deps) error {
 	}
 	if password == "" && needsPassword(*listen) {
 		return fmt.Errorf("listening on %s needs a password: set MESHTASTIK_IRC_PASSWORD or --password-file", *listen)
+	}
+	level := ircmesh.LogProblems
+	switch {
+	case *debug:
+		level = ircmesh.LogDebug
+	case *verbose:
+		level = ircmesh.LogVerbose
 	}
 	sel.Getenv, sel.DevicesFile = d.Getenv, d.DevicesFile
 	r, err := nodeconn.Resolve(sel)
@@ -205,7 +214,7 @@ func run(ctx context.Context, args []string, d deps) error {
 	}
 	fmt.Fprintf(d.Stderr, "ircmesh %s: connecting to %s\n", version, node)
 	srv := ircmesh.New(ircmesh.Config{Version: version, Open: open, Password: password, Active: *active,
-		History: *history, Telemetry: *telemetry, LongNicks: *longNicks, StateDir: d.StateDir, Log: d.Stderr, OnReady: func() {
+		History: *history, Telemetry: *telemetry, LongNicks: *longNicks, StateDir: d.StateDir, Log: d.Stderr, Level: level, OnReady: func() {
 			fmt.Fprintf(d.Stderr, "connected to the node; IRC clients can connect to %s\n", ln.Addr())
 			if d.Ready != nil {
 				d.Ready(ln.Addr())

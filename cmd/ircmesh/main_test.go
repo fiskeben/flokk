@@ -326,7 +326,7 @@ func TestLongNicksFlag(t *testing.T) {
 	for _, tc := range []struct {
 		args []string
 		want string
-	}{{nil, "NICKLEN=16"}, {[]string{"--long-nicks"}, "NICKLEN=32"}} {
+	}{{nil, "NICKLEN=32"}, {[]string{"--long-nicks=false"}, "NICKLEN=16"}} {
 		t.Run(tc.want, func(t *testing.T) {
 			e := newEnv(t)
 			a := e.start(append([]string{"--listen", "127.0.0.1:0", "--host", "fake"}, tc.args...)...)

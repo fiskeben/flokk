@@ -94,6 +94,12 @@ func (d *directory) nick(num uint32) string {
 	return d.nodes[num].nick
 }
 
+// known reports whether the directory has num, without adding it.
+func (d *directory) known(num uint32) bool {
+	_, ok := d.nodes[num]
+	return ok
+}
+
 // lookup finds the node with a nick, ignoring case.
 func (d *directory) lookup(nick string) (uint32, bool) {
 	num, ok := d.byNick[irc.Fold(nick)]

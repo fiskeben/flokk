@@ -28,6 +28,7 @@ type Mesh interface {
 	SendTextID(ctx context.Context, id uint32, text string, to, channel uint32, waitAck bool) error
 	Refresh(ctx context.Context) error
 	EditNodeDB(ctx context.Context, op device.NodeOp, num uint32) error
+	Traceroute(ctx context.Context, to uint32, hopLimit uint32) (*device.Route, error)
 	Close() error
 }
 
@@ -38,9 +39,10 @@ type Config struct {
 	// reconnect and message callbacks.
 	Open     func(ctx context.Context, opts device.Options) (Mesh, error)
 	Password string        // the PASS clients must send; empty: none
-	Active   time.Duration // default 24h: how long a node stays in a channel unheard
+	Active   time.Duration // default 6h: how long a node stays in a channel unheard
 	StateDir string        // where memberships are saved; empty: not saved
 	Log      io.Writer     // default io.Discard
+	Level    LogLevel      // how much goes to Log
 	Now      func() time.Time
 	// SendInterval (default 2s) is the least time between packets sent;
 	// AckTimeout (default 30s) how long a direct message waits for its ack,
@@ -62,7 +64,7 @@ type Config struct {
 
 func (c *Config) defaults() {
 	if c.Active == 0 {
-		c.Active = 24 * time.Hour
+		c.Active = 6 * time.Hour
 	}
 	if c.Log == nil {
 		c.Log = io.Discard
@@ -89,6 +91,7 @@ func (c *Config) defaults() {
 type Server struct {
 	cfg     Config
 	started time.Time
+	logMu   sync.Mutex // serialises writes to cfg.Log
 
 	mu        sync.Mutex
 	mesh      Mesh
@@ -101,6 +104,8 @@ type Server struct {
 	names     map[int]string       // channel index → #name
 	dbHeard   map[uint32]time.Time // last_heard from the node DB
 	favorites map[uint32]bool      // nodes marked as favourites in the node DB
+	dbNodes   map[uint32]bool      // the node DB but self and ignored nodes: &AllNodes
+	ignored   map[uint32]bool      // nodes the node DB ignores
 	metrics   *pb.DeviceMetrics    // the node's latest device metrics; nil: none yet
 	metricsAt time.Time            // when they arrived
 	stats     *pb.LocalStats       // the node's latest local stats; nil: none yet
@@ -110,12 +115,14 @@ type Server struct {
 	recent    *recent
 	clients   map[*client]struct{}
 	statePath string
-	dirty     bool          // memberships changed since last saved
-	sendQ     chan sendJob  // to the current sender; nil while the link is down
-	editQ     chan nodeEdit // to the current editor; nil while the link is down
-	up        bool          // the node connection is working
-	downSince time.Time     // when it stopped, while !up
-	refreshC  chan struct{} // asks the refresher to re-read the node's state
+	dirty     bool            // memberships changed since last saved
+	sendQ     chan sendJob    // to the current sender; nil while the link is down
+	editQ     chan nodeEdit   // to the current editor; nil while the link is down
+	meshCtx   context.Context // ends when the current link is torn down; nil while it is down
+	tracing   uint32          // the node a traceroute waits for; 0: none
+	up        bool            // the node connection is working
+	downSince time.Time       // when it stopped, while !up
+	refreshC  chan struct{}   // asks the refresher to re-read the node's state
 	wg        sync.WaitGroup
 }
 
@@ -124,12 +131,9 @@ func New(cfg Config) *Server {
 	cfg.defaults()
 	// msgids differ from those of an earlier run, which clients may hold
 	prefix := strconv.FormatInt(time.Now().UnixMilli(), 36) + "-"
-	return &Server{cfg: cfg, names: map[int]string{}, dbHeard: map[uint32]time.Time{}, favorites: map[uint32]bool{}, refreshC: make(chan struct{}, 1),
+	return &Server{cfg: cfg, names: map[int]string{}, dbHeard: map[uint32]time.Time{}, favorites: map[uint32]bool{},
+		dbNodes: map[uint32]bool{}, ignored: map[uint32]bool{}, refreshC: make(chan struct{}, 1),
 		history: newHistory(cfg.History, prefix), recent: newRecent(1000), clients: map[*client]struct{}{}}
-}
-
-func (s *Server) logf(format string, args ...any) {
-	fmt.Fprintf(s.cfg.Log, "%s "+format+"\n", append([]any{time.Now().Format(time.DateTime)}, args...)...)
 }
 
 // Run connects to the node, then serves IRC clients on ln until ctx ends. A
@@ -216,12 +220,17 @@ func (s *Server) applyState(st *device.State) []nickChange {
 		s.metrics, s.metricsAt = m, s.cfg.Now()
 	}
 	changes := s.dir.set(s.self, st.Self().GetUser())
-	s.favorites = map[uint32]bool{}
+	s.favorites, s.dbNodes, s.ignored = map[uint32]bool{}, map[uint32]bool{}, map[uint32]bool{}
 	for _, num := range slices.Sorted(maps.Keys(st.Nodes)) {
 		if num != s.self {
 			changes = append(changes, s.dir.set(num, st.Nodes[num].GetUser())...)
 			if st.Nodes[num].GetIsFavorite() {
 				s.favorites[num] = true
+			}
+			if st.Nodes[num].GetIsIgnored() {
+				s.ignored[num] = true
+			} else {
+				s.dbNodes[num] = true
 			}
 		}
 		if lh := st.Nodes[num].GetLastHeard(); lh != 0 {

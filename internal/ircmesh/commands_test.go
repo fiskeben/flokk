@@ -69,10 +69,11 @@ func TestWhoisOfflineNode(t *testing.T) {
 	if n, _ := strconv.Atoi(idle[1]); n < 144000 {
 		t.Fatal("idle", n)
 	}
+	c.expect(` 319 Ricco OLD :?&AllNodes$`)
 	c.expect(` 318 Ricco OLD `)
 	c.send("WHOIS AS02")
 	c.expect(` 311 Ricco AS02 1bf0411d mesh \* :Arve Tak$`)
-	c.expect(` 319 Ricco AS02 :?#Ryfylke$`)
+	c.expect(` 319 Ricco AS02 :#Ryfylke &AllNodes$`)
 	c.expect(` 318 Ricco AS02 `)
 }
 

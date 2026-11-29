@@ -89,13 +89,16 @@ Use a node you can reset. Firmware 2.5 or newer is required. Note firmware versi
 
 Run `ircmesh --device <name>` (or `--host`/`--port`/`--ble`) and repeat with each of irssi, WeeChat and HexChat, using default client settings.
 
-- [ ] The client registers and is renamed to the node's nick. With an emoji short name, the long name is used.
+- [ ] The client registers and is renamed to the node's nick, its long name with spaces as `_`. A node that was never named shows up by its short name, not `Meshtastic_xxxx`. With `--long-nicks=false`, nicks are short names, and an emoji short name falls back to the long name.
 - [ ] Every channel is joined (`#LongFast` or the primary's name, plus private channels), and each topic shows its index, preset and key type.
 - [ ] Channel member lists match which nodes the phone app shows on each channel.
 - [ ] With `--telemetry 2m`, a `node: battery …` notice shows up in the server window every 2 minutes, with values matching `meshtastik info` (a node on USB power says `external power`). `/motd` shows the same line; with `--telemetry 0` no notices come.
 - [ ] Favourite nodes show as `+nick` in the channels they're in, and `&Favorites` lists every favourite. `/mode #<channel> +v <nick>` makes a node a favourite (the app's node list shows the star after it re-reads), and `/kick &Favorites <nick>` removes it; both show up as MODE/JOIN/KICK lines. A favourite set in the app shows up within 10 minutes. A message to `&Favorites` is refused.
+- [ ] `&AllNodes` lists every node in `meshtastik nodes` but the connected node, and its topic counts them. A message to it is refused. A node heard for the first time joins it.
 - [ ] A message in a channel from the phone app or another node shows up from the right nick. A message sent from IRC arrives on the other device.
 - [ ] Optional, with a client that shows reactions (gamja, Goguma): a channel message sent from IRC gets ✅ once a neighbouring node relays it; with no neighbour (a one-node mesh) there is no ✅, but also no failure notice.
+- [ ] `/trace <nick>` (`/quote TRACE <nick>` in HexChat) shows the route there and back in the server window, matching `meshtastik traceroute <nick>`. A second `/trace` while the first waits is refused with a notice.
+- [ ] With `--verbose`, stderr shows clients connecting, messages sent and received (without text) and nodes joining channels; with `--debug`, raw IRC lines and packets too, and `PASS` shows as `****`.
 - [ ] `/msg <nick> hi` arrives as a direct message. A DM to a node that is off gives a "not delivered" notice within about 30 s.
 - [ ] Optional, with a client that shows reactions (gamja, Goguma): a DM to a node that is on gets ✅ on the message, and one to a node that is off gets ❌ along with the notice. What you send shows up once, not twice (`echo-message`).
 - [ ] `/me waves` arrives as `* <nick> waves`. A reaction and a reply from the app show up quoted.

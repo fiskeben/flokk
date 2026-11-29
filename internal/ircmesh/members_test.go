@@ -69,10 +69,10 @@ func TestExpirePerChannel(t *testing.T) {
 	t0 := time.Now()
 	m.heard(7, 0, t0)
 	m.heard(7, 4, t0.Add(20*time.Hour))
-	if got := m.expire(t0.Add(25 * time.Hour)); !slices.Equal(got, []change{{7, 0, false}}) {
+	if got := m.expire(t0.Add(25 * time.Hour)); !slices.Equal(got, []change{{7, 0}}) {
 		t.Fatal(got)
 	}
-	if got := m.expire(t0.Add(45 * time.Hour)); !slices.Equal(got, []change{{7, 4, true}}) {
+	if got := m.expire(t0.Add(45 * time.Hour)); !slices.Equal(got, []change{{7, 4}}) {
 		t.Fatal(got)
 	}
 	if len(m.channels(7)) != 0 {

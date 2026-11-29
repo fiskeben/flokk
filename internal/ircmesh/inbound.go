@@ -28,11 +28,15 @@ func (s *Server) packet(p *pb.MeshPacket) {
 	}
 	if ch, ok := counts(p, s.self); ok {
 		if _, known := s.names[ch]; known && s.heard(from, ch) {
+			s.verbosef("%s joined %s (heard there)", s.dir.nick(from), s.names[ch])
 			s.toChannel(ch, irc.Message{Prefix: s.dir.mask(from), Command: "JOIN", Params: []string{s.names[ch]}})
 			if s.favorites[from] {
 				s.toChannel(ch, irc.Message{Prefix: serverName, Command: "MODE", Params: []string{s.names[ch], "+v", s.dir.nick(from)}})
 			}
 		}
+	}
+	if from != s.self {
+		s.addDBNode(from) // as the node does on hearing it
 	}
 	if d.GetPortnum() == pb.PortNum_TELEMETRY_APP && from == s.self {
 		s.selfTelemetry(d)
@@ -54,10 +58,13 @@ func (s *Server) text(p *pb.MeshPacket) {
 			return
 		}
 		key = histKey{Channel: ch}
+		s.verbosef("message from %s on %s", s.dir.nick(from), s.names[ch])
 	case from == s.self: // sent by another daemon client
 		key = histKey{Channel: -1, Peer: to}
+		s.verbosef("direct message to %s sent by another client of the node", s.dir.nick(to))
 	case to == s.self:
 		key = histKey{Channel: -1, Peer: from}
+		s.verbosef("direct message from %s", s.dir.nick(from))
 	default:
 		return
 	}
@@ -184,6 +191,7 @@ func (s *Server) toAll(m irc.Message) {
 func (s *Server) nickChanges(changes []nickChange) {
 	for _, ch := range changes {
 		if ch.Old != "" {
+			s.verbosef("%s is now %s", ch.Old, ch.New)
 			s.toAll(irc.Message{Prefix: fmt.Sprintf("%s!%08x@mesh", ch.Old, ch.Num), Command: "NICK", Params: []string{ch.New}})
 		}
 	}
@@ -224,22 +232,20 @@ func (s *Server) age() {
 	if !s.up {
 		return // nobody leaves because the server can't hear them
 	}
-	quit := map[uint32]bool{}
+	// A node leaving its last channel a client shares with it quits, for
+	// that client; one in &Favorites or &AllNodes only leaves the channel.
+	quit := map[uint32]map[*client]bool{}
 	for _, ch := range s.members.expire(s.cfg.Now()) {
 		s.dirty = true
-		mask := s.dir.mask(ch.Node)
-		// a favourite stays in &Favorites, so it only leaves the channel
-		gone := ch.Last && !s.favorites[ch.Node]
-		switch {
-		case gone && !quit[ch.Node]:
-			quit[ch.Node] = true
-			s.toAll(irc.Message{Prefix: mask, Command: "QUIT", Params: []string{"timed out"}})
-		case !gone:
-			if name, ok := s.names[ch.Channel]; ok {
-				s.toChannel(ch.Channel, irc.Message{Prefix: mask, Command: "PART",
-					Params: []string{name, "not heard on this channel for " + s.activeText()}})
-			}
+		name, ok := s.names[ch.Channel]
+		if !ok {
+			continue
 		}
+		s.verbosef("%s left %s (not heard there for %s)", s.dir.nick(ch.Node), name, s.activeText())
+		if quit[ch.Node] == nil {
+			quit[ch.Node] = map[*client]bool{}
+		}
+		s.leave(ch.Node, ch.Channel, "not heard on this channel for "+s.activeText(), "timed out", quit[ch.Node])
 	}
 	s.save()
 }
