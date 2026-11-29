@@ -1,6 +1,9 @@
 BINARY  := flokk
 PKG     := ./cmd/flokk
 DIST    := dist
+PREFIX  ?= /usr/local
+BINDIR  ?= $(PREFIX)/bin
+DESTDIR ?=
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X flokk/internal/cli.version=$(VERSION)
 IRC_BINARY  := ircmesh
@@ -12,7 +15,7 @@ GORELEASER ?= go run github.com/goreleaser/goreleaser/v2@v2.20.3
 # serial-port detection), so darwin targets build natively on a Mac.
 CROSS := linux/amd64 linux/arm64 windows/amd64
 
-.PHONY: all test race vet check build build-all release-check snapshot clean
+.PHONY: all test race vet check build install build-all release-check snapshot clean
 
 all: check build
 
@@ -30,6 +33,10 @@ check: vet race
 build:
 	go build -ldflags '$(LDFLAGS)' -o $(BINARY) $(PKG)
 	go build -ldflags '$(IRC_LDFLAGS)' -o $(IRC_BINARY) $(IRC_PKG)
+
+install: build
+	install -d "$(DESTDIR)$(BINDIR)"
+	install -m 0755 $(BINARY) $(IRC_BINARY) "$(DESTDIR)$(BINDIR)"
 
 build-all: $(CROSS) darwin/native
 
