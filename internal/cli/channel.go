@@ -14,9 +14,9 @@ import (
 	"github.com/spf13/cobra"
 	"google.golang.org/protobuf/proto"
 
-	"meshtastik/internal/channelurl"
-	"meshtastik/internal/configpath"
-	"meshtastik/internal/device"
+	"flokk/internal/channelurl"
+	"flokk/internal/configpath"
+	"flokk/internal/device"
 )
 
 // maxChannelName is the firmware's limit for a channel name, in bytes.
@@ -168,7 +168,7 @@ func newChannelSetCmd(a *app) *cobra.Command {
 	return &cobra.Command{
 		Use:     "set <index> <field> <value>",
 		Short:   "Set a channel settings field (e.g. name, psk, uplink_enabled, module_settings.position_precision)",
-		Example: "  meshtastik channel set 1 name club\n  meshtastik channel set 1 psk random",
+		Example: "  flokk channel set 1 name club\n  flokk channel set 1 psk random",
 		Args:    cobra.ExactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			idx, err := parseIndex(args[0])

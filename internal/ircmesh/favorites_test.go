@@ -6,7 +6,7 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"meshtastik/internal/fakedevice"
+	"flokk/internal/fakedevice"
 )
 
 // withFavorites is withNodes with AS02 (heard on #Ryfylke) and OLD (not

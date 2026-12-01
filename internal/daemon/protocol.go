@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"meshtastik/internal/transport"
+	"flokk/internal/transport"
 )
 
 // Proto is the wire protocol version; a daemon refuses other versions.
@@ -101,21 +101,21 @@ func (d *Duration) UnmarshalText(b []byte) error {
 	return err
 }
 
-// SocketPath is where the daemon listens: $MESHTASTIK_SOCKET, else
-// $XDG_RUNTIME_DIR/meshtastik.sock, else meshtastik-<uid>.sock in the
+// SocketPath is where the daemon listens: $FLOKK_SOCKET, else
+// $XDG_RUNTIME_DIR/flokk.sock, else flokk-<uid>.sock in the
 // temporary directory.
 func SocketPath() string {
-	if p := os.Getenv("MESHTASTIK_SOCKET"); p != "" {
+	if p := os.Getenv("FLOKK_SOCKET"); p != "" {
 		return p
 	}
 	if d := os.Getenv("XDG_RUNTIME_DIR"); d != "" {
-		return filepath.Join(d, "meshtastik.sock")
+		return filepath.Join(d, "flokk.sock")
 	}
 	user := fmt.Sprint(os.Getuid())
 	if os.Getuid() < 0 { // Windows
 		user = os.Getenv("USERNAME")
 	}
-	return filepath.Join(os.TempDir(), "meshtastik-"+user+".sock")
+	return filepath.Join(os.TempDir(), "flokk-"+user+".sock")
 }
 
 // LogPath is the daemon's log file for socket path sock.

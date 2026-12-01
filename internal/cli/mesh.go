@@ -13,7 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"meshtastik/internal/device"
+	"flokk/internal/device"
 )
 
 // meshTarget connects and resolves the node argument of a mesh request,

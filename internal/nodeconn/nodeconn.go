@@ -1,6 +1,6 @@
 // Package nodeconn chooses which node to connect to and how: the flags, the
 // environment and the named devices pick a target, and DaemonDial reaches it
-// through the daemon. Both meshtastik and ircmesh use it.
+// through the daemon. Both flokk and ircmesh use it.
 package nodeconn
 
 import (
@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"meshtastik/internal/daemon"
-	"meshtastik/internal/devices"
-	"meshtastik/internal/transport"
+	"flokk/internal/daemon"
+	"flokk/internal/devices"
+	"flokk/internal/transport"
 )
 
 // Flags holds the mutually exclusive connection selectors.
@@ -98,9 +98,9 @@ func FlagsFor(t daemon.Target) Flags {
 }
 
 // ConnEnv are the environment variables that choose a connection.
-var ConnEnv = []string{"MESHTASTIK_DEVICE", "MESHTASTIK_PORT", "MESHTASTIK_HOST", "MESHTASTIK_BLE"}
+var ConnEnv = []string{"FLOKK_DEVICE", "FLOKK_PORT", "FLOKK_HOST", "FLOKK_BLE"}
 
-// FromCurrent is Resolved.From for the device saved with `meshtastik use`.
+// FromCurrent is Resolved.From for the device saved with `flokk use`.
 const FromCurrent = "the current device"
 
 // Selection is what picks a connection: the flags, a named device, the
@@ -135,7 +135,7 @@ func (r Resolved) Wrap(err error) error {
 	}
 	hint := "pass --port, --host, --ble or --device to use another node"
 	if r.From == FromCurrent {
-		hint = "change it with 'meshtastik use', or " + hint
+		hint = "change it with 'flokk use', or " + hint
 	}
 	return fmt.Errorf("%s, %s: %w\n%s", r, r.From, err, hint)
 }
@@ -183,13 +183,13 @@ func Resolve(s Selection) (Resolved, error) {
 		v := getenv(set[0])
 		var c Flags
 		switch set[0] {
-		case "MESHTASTIK_DEVICE":
-			return named(v, "from MESHTASTIK_DEVICE")
-		case "MESHTASTIK_PORT":
+		case "FLOKK_DEVICE":
+			return named(v, "from FLOKK_DEVICE")
+		case "FLOKK_PORT":
 			c.Port = v
-		case "MESHTASTIK_HOST":
+		case "FLOKK_HOST":
 			c.Host = v
-		case "MESHTASTIK_BLE":
+		case "FLOKK_BLE":
 			c.BLE = v
 		}
 		return Resolved{Flags: c, From: "from " + set[0]}, nil

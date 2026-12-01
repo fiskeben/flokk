@@ -7,7 +7,7 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"meshtastik/internal/device"
+	"flokk/internal/device"
 )
 
 // isReaction reports whether p is a Meshtastic reaction with emoji to the

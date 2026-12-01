@@ -11,7 +11,7 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"meshtastik/internal/irc"
+	"flokk/internal/irc"
 )
 
 // The longest nick, advertised as NICKLEN: 16 when nicks are short names,

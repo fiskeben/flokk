@@ -30,7 +30,7 @@ func (e *RoutingError) Error() string {
 	switch e.Reason {
 	case pb.Routing_ADMIN_PUBLIC_KEY_UNAUTHORIZED:
 		return fmt.Sprintf("%s does not list this node's public key in security.admin_key; on %s run: "+
-			"meshtastik admin-key add <this node's public key, shown by meshtastik info>", dest, dest)
+			"flokk admin-key add <this node's public key, shown by flokk info>", dest, dest)
 	case pb.Routing_NOT_AUTHORIZED:
 		return fmt.Sprintf("%s refused: not authorized (remote admin needs firmware 2.5 or newer and this node's "+
 			"public key in its security.admin_key)", dest)

@@ -7,7 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"meshtastik/internal/transport"
+	"flokk/internal/transport"
 )
 
 type bleRow struct {

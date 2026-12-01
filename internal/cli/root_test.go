@@ -24,7 +24,7 @@ func TestVersion(t *testing.T) {
 	if err := root.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(out.String(), "meshtastik ") {
+	if !strings.HasPrefix(out.String(), "flokk ") {
 		t.Fatalf("got %q", out.String())
 	}
 }

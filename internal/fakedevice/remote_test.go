@@ -9,8 +9,8 @@ import (
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 	"google.golang.org/protobuf/proto"
 
-	"meshtastik/internal/fakedevice"
-	"meshtastik/internal/transport"
+	"flokk/internal/fakedevice"
+	"flokk/internal/transport"
 )
 
 const remoteNum = 0x99

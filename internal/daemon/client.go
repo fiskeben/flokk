@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"meshtastik/internal/transport"
+	"flokk/internal/transport"
 )
 
 // ErrNotRunning is returned (wrapped) when no daemon answers on the socket.
@@ -138,7 +138,7 @@ func Listen(sock string) (net.Listener, error) {
 
 // Spawn starts this executable with args as a detached background process
 // that uses socket sock, its output appended to the daemon log. The process
-// gets MESHTASTIK_NO_DAEMON=1, so it never starts a daemon itself.
+// gets FLOKK_NO_DAEMON=1, so it never starts a daemon itself.
 func Spawn(sock string, args ...string) error {
 	exe, err := os.Executable()
 	if err != nil {
@@ -150,7 +150,7 @@ func Spawn(sock string, args ...string) error {
 	}
 	defer logf.Close()
 	cmd := exec.Command(exe, args...)
-	cmd.Env = append(os.Environ(), "MESHTASTIK_SOCKET="+sock, "MESHTASTIK_NO_DAEMON=1")
+	cmd.Env = append(os.Environ(), "FLOKK_SOCKET="+sock, "FLOKK_NO_DAEMON=1")
 	cmd.Stdout, cmd.Stderr = logf, logf
 	cmd.SysProcAttr = detached()
 	if err := cmd.Start(); err != nil {

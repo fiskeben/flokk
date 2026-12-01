@@ -17,18 +17,18 @@ import (
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 	"google.golang.org/protobuf/proto"
 
-	"meshtastik/internal/daemon"
-	"meshtastik/internal/fakedevice"
-	"meshtastik/internal/transport"
+	"flokk/internal/daemon"
+	"flokk/internal/fakedevice"
+	"flokk/internal/transport"
 )
 
-// TestMain lets a test re-run this binary as the real meshtastik process,
-// with the arguments in MESHTASTIK_RUN_MAIN, or with its own when it was
+// TestMain lets a test re-run this binary as the real flokk process,
+// with the arguments in FLOKK_RUN_MAIN, or with its own when it was
 // started without test flags (as the daemon is spawned).
 func TestMain(m *testing.M) {
-	if args, ok := os.LookupEnv("MESHTASTIK_RUN_MAIN"); ok {
+	if args, ok := os.LookupEnv("FLOKK_RUN_MAIN"); ok {
 		if len(os.Args) < 2 || strings.HasPrefix(os.Args[1], "-test.") {
-			os.Args = append([]string{"meshtastik"}, strings.Fields(args)...)
+			os.Args = append([]string{"flokk"}, strings.Fields(args)...)
 		}
 		main()
 		os.Exit(0)
@@ -66,7 +66,7 @@ func TestInterruptCancelsTheCommand(t *testing.T) {
 	}()
 	var stderr bytes.Buffer
 	cmd := exec.Command(os.Args[0])
-	cmd.Env = append(os.Environ(), "MESHTASTIK_RUN_MAIN=--host "+ln.Addr().String()+" info", "MESHTASTIK_NO_DAEMON=1")
+	cmd.Env = append(os.Environ(), "FLOKK_RUN_MAIN=--host "+ln.Addr().String()+" info", "FLOKK_NO_DAEMON=1")
 	cmd.Stderr = &stderr
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -161,7 +161,7 @@ func TestCommandsStartAndShareTheDaemon(t *testing.T) {
 		t.Helper()
 		var stdout, stderr bytes.Buffer
 		cmd := exec.Command(os.Args[0])
-		cmd.Env = append(os.Environ(), "MESHTASTIK_RUN_MAIN="+args, "MESHTASTIK_SOCKET="+sock)
+		cmd.Env = append(os.Environ(), "FLOKK_RUN_MAIN="+args, "FLOKK_SOCKET="+sock)
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
 		if err := cmd.Run(); err != nil {
 			t.Fatalf("%s: %v\nstdout %s\nstderr %s\nlog %s", args, err, stdout.String(), stderr.String(), readLog(sock))

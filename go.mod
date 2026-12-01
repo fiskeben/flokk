@@ -1,4 +1,4 @@
-module meshtastik
+module flokk
 
 go 1.27.4
 

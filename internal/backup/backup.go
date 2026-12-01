@@ -15,8 +15,8 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"sigs.k8s.io/yaml"
 
-	"meshtastik/internal/channelurl"
-	"meshtastik/internal/device"
+	"flokk/internal/channelurl"
+	"flokk/internal/device"
 )
 
 const (

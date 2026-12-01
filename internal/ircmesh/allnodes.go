@@ -5,8 +5,8 @@ import (
 	"maps"
 	"slices"
 
-	"meshtastik/internal/device"
-	"meshtastik/internal/irc"
+	"flokk/internal/device"
+	"flokk/internal/irc"
 )
 
 // &AllNodes is a channel that exists only in ircmesh. Its members are every

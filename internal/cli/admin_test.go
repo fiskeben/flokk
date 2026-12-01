@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"meshtastik/internal/fakedevice"
+	"flokk/internal/fakedevice"
 )
 
 func TestOwnerSet(t *testing.T) {

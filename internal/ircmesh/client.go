@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"meshtastik/internal/irc"
+	"flokk/internal/irc"
 )
 
 const (
@@ -214,7 +214,7 @@ func (s *Server) handle(c *client, m irc.Message) {
 		return
 	case "NICK":
 		if c.registered {
-			c.queue(s.numeric(c, "484", "nicks follow the node's names; rename the node with meshtastik"))
+			c.queue(s.numeric(c, "484", "nicks follow the node's names; rename the node with flokk"))
 			return
 		}
 		if len(m.Params) == 0 || m.Params[0] == "" {

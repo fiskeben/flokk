@@ -23,11 +23,11 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"meshtastik/internal/daemon"
-	"meshtastik/internal/device"
-	"meshtastik/internal/fakedevice"
-	"meshtastik/internal/nodeconn"
-	"meshtastik/internal/transport"
+	"flokk/internal/daemon"
+	"flokk/internal/device"
+	"flokk/internal/fakedevice"
+	"flokk/internal/nodeconn"
+	"flokk/internal/transport"
 )
 
 // socketPath is short enough for the 104-byte unix socket limit on macOS.
@@ -175,13 +175,13 @@ func TestUsesRunningDaemon(t *testing.T) {
 func TestRefusesPublicListenWithoutPassword(t *testing.T) {
 	e := newEnv(t)
 	err := run(context.Background(), []string{"--listen", "0.0.0.0:0", "--host", "fake"}, e.deps)
-	if err == nil || !strings.Contains(err.Error(), "listening on 0.0.0.0:0 needs a password: set MESHTASTIK_IRC_PASSWORD or --password-file") {
+	if err == nil || !strings.Contains(err.Error(), "listening on 0.0.0.0:0 needs a password: set FLOKK_IRC_PASSWORD or --password-file") {
 		t.Fatal(err)
 	}
 	if e.d.Dials() != 0 {
 		t.Fatal("dialled the node")
 	}
-	e.vars["MESHTASTIK_IRC_PASSWORD"] = "pw"
+	e.vars["FLOKK_IRC_PASSWORD"] = "pw"
 	e.start("--listen", "0.0.0.0:0", "--host", "fake")
 }
 

@@ -11,7 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"meshtastik/internal/device"
+	"flokk/internal/device"
 )
 
 // errNoNameMatch means no node has the queried name.

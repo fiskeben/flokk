@@ -5,11 +5,11 @@ import (
 	"strconv"
 	"strings"
 
-	"meshtastik/internal/device"
-	"meshtastik/internal/irc"
+	"flokk/internal/device"
+	"flokk/internal/irc"
 )
 
-// TRACE <nick> runs a Meshtastic traceroute to the node, as meshtastik
+// TRACE <nick> runs a Meshtastic traceroute to the node, as flokk
 // traceroute does, and answers with NOTICEs from the server, one per
 // direction, then 262 RPL_TRACEEND. NOTICEs show up in irssi, WeeChat and
 // HexChat alike; the RFC's 200-209 trace numerics are shown unevenly, or

@@ -14,11 +14,11 @@ import (
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 	"google.golang.org/protobuf/proto"
 
-	"meshtastik/internal/configpath"
-	"meshtastik/internal/daemon"
-	"meshtastik/internal/device"
-	"meshtastik/internal/fakedevice"
-	"meshtastik/internal/transport"
+	"flokk/internal/configpath"
+	"flokk/internal/daemon"
+	"flokk/internal/device"
+	"flokk/internal/fakedevice"
+	"flokk/internal/transport"
 )
 
 var target = daemon.Target{Kind: "serial", Addr: "/dev/fake"}

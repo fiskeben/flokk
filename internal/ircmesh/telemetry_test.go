@@ -8,7 +8,7 @@ import (
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 	"google.golang.org/protobuf/proto"
 
-	"meshtastik/internal/device"
+	"flokk/internal/device"
 )
 
 // metrics are device metrics as a WisMesh Tag reports them.

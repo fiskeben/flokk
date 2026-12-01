@@ -11,7 +11,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"meshtastik/internal/configpath"
+	"flokk/internal/configpath"
 )
 
 // Remote is a node reached through the fake's radio. Set fields before the

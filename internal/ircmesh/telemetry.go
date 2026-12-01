@@ -9,7 +9,7 @@ import (
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 	"google.golang.org/protobuf/proto"
 
-	"meshtastik/internal/irc"
+	"flokk/internal/irc"
 )
 
 // The connected node's own telemetry is posted to every client as a NOTICE

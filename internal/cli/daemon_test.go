@@ -12,11 +12,11 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"meshtastik/internal/daemon"
-	"meshtastik/internal/device"
-	"meshtastik/internal/devices"
-	"meshtastik/internal/fakedevice"
-	"meshtastik/internal/transport"
+	"flokk/internal/daemon"
+	"flokk/internal/device"
+	"flokk/internal/devices"
+	"flokk/internal/fakedevice"
+	"flokk/internal/transport"
 )
 
 // testDaemon is an in-process daemon serving a fake device.

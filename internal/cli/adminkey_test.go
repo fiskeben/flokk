@@ -9,7 +9,7 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"meshtastik/internal/fakedevice"
+	"flokk/internal/fakedevice"
 )
 
 func key(b byte) []byte { return bytes.Repeat([]byte{b}, 32) }

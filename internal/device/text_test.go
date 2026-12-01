@@ -10,7 +10,7 @@ import (
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 	"google.golang.org/protobuf/proto"
 
-	"meshtastik/internal/fakedevice"
+	"flokk/internal/fakedevice"
 )
 
 func openFake(t *testing.T, d *fakedevice.Device) *Client {

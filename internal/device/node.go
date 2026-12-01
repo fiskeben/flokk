@@ -12,7 +12,7 @@ import (
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 	"google.golang.org/protobuf/proto"
 
-	"meshtastik/internal/configpath"
+	"flokk/internal/configpath"
 )
 
 // Want selects what Remote.Fetch reads. Config and Modules hold section

@@ -8,8 +8,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"meshtastik/internal/devices"
-	"meshtastik/internal/nodeconn"
+	"flokk/internal/devices"
+	"flokk/internal/nodeconn"
 )
 
 func (a *app) getenv(name string) string {
@@ -29,7 +29,7 @@ func (a *app) resolveConn() (nodeconn.Resolved, error) {
 
 // changesAnnotation marks commands that change the node or send from it:
 // "yes", or the name of the flag that makes them do so.
-const changesAnnotation = "meshtastik/changes"
+const changesAnnotation = "flokk/changes"
 
 // changes marks cmd with changesAnnotation and returns it.
 func changes(cmd *cobra.Command, when string) *cobra.Command {
@@ -72,9 +72,9 @@ func newUseCmd(a *app) *cobra.Command {
 		Use:   "use [name | --port P | --host H | --ble B | --clear]",
 		Short: "Choose the node commands connect to when none is given",
 		Long: "Choose the node commands connect to when none of --port, --host, --ble or --device is given:\n" +
-			"a named device (see 'meshtastik device'), or a target given with --port, --host or --ble.\n" +
+			"a named device (see 'flokk device'), or a target given with --port, --host or --ble.\n" +
 			"Without arguments, show which node commands connect to and why.\n\n" +
-			"The connection flags win over MESHTASTIK_DEVICE, MESHTASTIK_PORT, MESHTASTIK_HOST or MESHTASTIK_BLE,\n" +
+			"The connection flags win over FLOKK_DEVICE, FLOKK_PORT, FLOKK_HOST or FLOKK_BLE,\n" +
 			"which win over the current device. With none of them, commands look for a single serial port.",
 		Args:              cobra.MaximumNArgs(1),
 		ValidArgsFunction: a.completeDevices,
@@ -152,7 +152,7 @@ func (a *app) showCurrent() error {
 	}
 	if r.Flags == (ConnFlags{}) {
 		fmt.Fprintln(a.Stdout, "No current device; commands look for a serial port.\n"+
-			"Choose one with 'meshtastik use <name>' or 'meshtastik use --host <host>' (or --port, --ble).")
+			"Choose one with 'flokk use <name>' or 'flokk use --host <host>' (or --port, --ble).")
 		return nil
 	}
 	if r.From == "" {
@@ -165,7 +165,7 @@ func (a *app) showCurrent() error {
 func newDeviceCmd(a *app) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "device",
-		Short: "Name the nodes you connect to, for --device and 'meshtastik use'",
+		Short: "Name the nodes you connect to, for --device and 'flokk use'",
 	}
 	cmd.AddCommand(newDeviceAddCmd(a), newDeviceListCmd(a), newDeviceRemoveCmd(a))
 	return cmd
@@ -238,7 +238,7 @@ func newDeviceListCmd(a *app) *cobra.Command {
 				return printJSON(a.Stdout, rows)
 			}
 			if len(rows) == 0 {
-				fmt.Fprintln(a.Stdout, "No named devices; add one with 'meshtastik device add <name> --host <host>' (or --port, --ble).")
+				fmt.Fprintln(a.Stdout, "No named devices; add one with 'flokk device add <name> --host <host>' (or --port, --ble).")
 			} else {
 				tw := tabwriter.NewWriter(a.Stdout, 0, 4, 2, ' ', 0)
 				fmt.Fprintln(tw, "\tNAME\tTARGET")
@@ -286,7 +286,7 @@ func newDeviceRemoveCmd(a *app) *cobra.Command {
 			}
 			fmt.Fprintf(a.Stdout, "Removed %s.\n", name)
 			if wasCurrent {
-				fmt.Fprintln(a.Stdout, "It was the current device; commands look for a serial port until you run 'meshtastik use' again.")
+				fmt.Fprintln(a.Stdout, "It was the current device; commands look for a serial port until you run 'flokk use' again.")
 			}
 			return nil
 		},

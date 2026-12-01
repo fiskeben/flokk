@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"meshtastik/internal/daemon"
-	"meshtastik/internal/device"
-	"meshtastik/internal/devices"
-	"meshtastik/internal/fakedevice"
-	"meshtastik/internal/transport"
+	"flokk/internal/daemon"
+	"flokk/internal/device"
+	"flokk/internal/devices"
+	"flokk/internal/fakedevice"
+	"flokk/internal/transport"
 )
 
 func TestChoose(t *testing.T) {
@@ -67,8 +67,8 @@ func TestResolveOrder(t *testing.T) {
 	if err != nil || r.Flags != (Flags{Host: "10.0.0.1"}) || r.Name != "home" || r.From != FromCurrent {
 		t.Fatal(r, err)
 	}
-	env["MESHTASTIK_DEVICE"] = "car"
-	if r, err = Resolve(sel); err != nil || r.Flags != (Flags{Port: "/dev/car"}) || r.From != "from MESHTASTIK_DEVICE" {
+	env["FLOKK_DEVICE"] = "car"
+	if r, err = Resolve(sel); err != nil || r.Flags != (Flags{Port: "/dev/car"}) || r.From != "from FLOKK_DEVICE" {
 		t.Fatal(r, err)
 	}
 	sel.Flags = Flags{BLE: "x"}
@@ -76,8 +76,8 @@ func TestResolveOrder(t *testing.T) {
 		t.Fatal(r, err)
 	}
 	sel.Flags = Flags{}
-	env["MESHTASTIK_HOST"] = "h"
-	if _, err = Resolve(sel); err == nil || !strings.Contains(err.Error(), "MESHTASTIK_DEVICE and MESHTASTIK_HOST") {
+	env["FLOKK_HOST"] = "h"
+	if _, err = Resolve(sel); err == nil || !strings.Contains(err.Error(), "FLOKK_DEVICE and FLOKK_HOST") {
 		t.Fatal(err)
 	}
 	if s := (Resolved{Flags: Flags{Host: "h"}, Name: "home"}).String(); s != "home (tcp:h)" {

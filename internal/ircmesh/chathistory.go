@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"meshtastik/internal/irc"
+	"flokk/internal/irc"
 )
 
 // chathistoryMax is the most lines one CHATHISTORY command returns.

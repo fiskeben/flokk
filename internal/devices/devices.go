@@ -79,7 +79,7 @@ func (f *File) Lookup(name string) (Target, error) {
 		return t, nil
 	}
 	if len(f.Devices) == 0 {
-		return Target{}, fmt.Errorf("no device named %q; add one with 'meshtastik device add'", name)
+		return Target{}, fmt.Errorf("no device named %q; add one with 'flokk device add'", name)
 	}
 	return Target{}, fmt.Errorf("no device named %q; known devices: %v", name, f.Names())
 }
@@ -94,17 +94,17 @@ func CheckName(name string) error {
 	return nil
 }
 
-// Path is where the devices file lives: $MESHTASTIK_DEVICES, else
-// devices.yaml in the user's config directory under meshtastik.
+// Path is where the devices file lives: $FLOKK_DEVICES, else
+// devices.yaml in the user's config directory under flokk.
 func Path() string {
-	if p := os.Getenv("MESHTASTIK_DEVICES"); p != "" {
+	if p := os.Getenv("FLOKK_DEVICES"); p != "" {
 		return p
 	}
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(dir, "meshtastik", "devices.yaml")
+	return filepath.Join(dir, "flokk", "devices.yaml")
 }
 
 // Load reads the file at path; a missing file is an empty one.
@@ -132,7 +132,7 @@ func Load(path string) (*File, error) {
 // Save writes f to path, replacing the file in one step.
 func Save(path string, f *File) error {
 	if path == "" {
-		return errors.New("no place for the devices file: the user config directory is unknown; set MESHTASTIK_DEVICES")
+		return errors.New("no place for the devices file: the user config directory is unknown; set FLOKK_DEVICES")
 	}
 	b, err := yaml.Marshal(f)
 	if err != nil {

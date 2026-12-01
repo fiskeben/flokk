@@ -11,10 +11,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"meshtastik/internal/device"
-	"meshtastik/internal/devices"
-	"meshtastik/internal/fakedevice"
-	"meshtastik/internal/transport"
+	"flokk/internal/device"
+	"flokk/internal/devices"
+	"flokk/internal/fakedevice"
+	"flokk/internal/transport"
 )
 
 // devEnv runs commands with a devices file, an environment, and a record of
@@ -191,23 +191,23 @@ func TestConnPrecedence(t *testing.T) {
 	e.mustRun("device", "add", "attic", "--port", "/dev/cu.attic")
 	e.mustRun("use", "home")
 
-	e.env["MESHTASTIK_DEVICE"] = "attic"
+	e.env["FLOKK_DEVICE"] = "attic"
 	_, errOut := e.mustRun("send", "hi")
-	if e.lastDial() != (ConnFlags{Port: "/dev/cu.attic"}) || errOut != "using attic (serial:/dev/cu.attic) — from MESHTASTIK_DEVICE\n" {
+	if e.lastDial() != (ConnFlags{Port: "/dev/cu.attic"}) || errOut != "using attic (serial:/dev/cu.attic) — from FLOKK_DEVICE\n" {
 		t.Fatal(e.lastDial(), errOut)
 	}
-	if out, _ := e.mustRun("use"); out != "attic (serial:/dev/cu.attic) — from MESHTASTIK_DEVICE\n" {
+	if out, _ := e.mustRun("use"); out != "attic (serial:/dev/cu.attic) — from FLOKK_DEVICE\n" {
 		t.Fatal(out)
 	}
-	if _, errOut := e.mustRun("use", "home"); !strings.Contains(errOut, "MESHTASTIK_DEVICE is set") {
+	if _, errOut := e.mustRun("use", "home"); !strings.Contains(errOut, "FLOKK_DEVICE is set") {
 		t.Fatal(errOut)
 	}
 
-	e.env["MESHTASTIK_HOST"] = "10.9.9.9"
-	if _, _, err := e.run("nodes"); err == nil || !strings.Contains(err.Error(), "MESHTASTIK_DEVICE and MESHTASTIK_HOST are") {
+	e.env["FLOKK_HOST"] = "10.9.9.9"
+	if _, _, err := e.run("nodes"); err == nil || !strings.Contains(err.Error(), "FLOKK_DEVICE and FLOKK_HOST are") {
 		t.Fatal(err)
 	}
-	delete(e.env, "MESHTASTIK_DEVICE")
+	delete(e.env, "FLOKK_DEVICE")
 	e.mustRun("nodes")
 	if e.lastDial() != (ConnFlags{Host: "10.9.9.9"}) {
 		t.Fatal(e.lastDial())
@@ -226,8 +226,8 @@ func TestConnPrecedence(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	e.env = map[string]string{"MESHTASTIK_DEVICE": "nope"}
-	if _, _, err := e.run("nodes"); err == nil || !strings.Contains(err.Error(), `from MESHTASTIK_DEVICE: no device named "nope"`) {
+	e.env = map[string]string{"FLOKK_DEVICE": "nope"}
+	if _, _, err := e.run("nodes"); err == nil || !strings.Contains(err.Error(), `from FLOKK_DEVICE: no device named "nope"`) {
 		t.Fatal(err)
 	}
 }
@@ -239,7 +239,7 @@ func TestCurrentDeviceUnreachableSaysWhy(t *testing.T) {
 	e.dialErr = errors.New("connection refused")
 	_, _, err := e.run("nodes")
 	if err == nil || !strings.Contains(err.Error(), "home (tcp:10.0.0.2), the current device: connection refused") ||
-		!strings.Contains(err.Error(), "meshtastik use") {
+		!strings.Contains(err.Error(), "flokk use") {
 		t.Fatal(err)
 	}
 	if len(e.dialed) != 1 {

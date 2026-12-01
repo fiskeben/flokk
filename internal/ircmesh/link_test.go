@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"meshtastik/internal/device"
+	"flokk/internal/device"
 )
 
 func TestLinkDownAndUpNotices(t *testing.T) {

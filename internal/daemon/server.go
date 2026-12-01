@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"meshtastik/internal/device"
-	"meshtastik/internal/transport"
+	"flokk/internal/device"
+	"flokk/internal/transport"
 )
 
 // helloTimeout bounds how long a new connection may take to send its hello.
@@ -65,7 +65,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	s.mu.Unlock()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	s.logf("meshtastik daemon %s listening on %s (pid %d)", s.Version, ln.Addr(), os.Getpid())
+	s.logf("flokk daemon %s listening on %s (pid %d)", s.Version, ln.Addr(), os.Getpid())
 
 	go func() {
 		defer ln.Close()
@@ -202,7 +202,7 @@ func (s *Server) handle(ctx context.Context, conn net.Conn) {
 		return
 	}
 	if h.Proto != Proto {
-		s.reply(conn, Reply{Error: fmt.Sprintf("daemon speaks protocol %d, client %d — run 'meshtastik daemon restart'", Proto, h.Proto)})
+		s.reply(conn, Reply{Error: fmt.Sprintf("daemon speaks protocol %d, client %d — run 'flokk daemon restart'", Proto, h.Proto)})
 		return
 	}
 	switch h.Op {

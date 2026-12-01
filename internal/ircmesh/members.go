@@ -13,7 +13,7 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"meshtastik/internal/device"
+	"flokk/internal/device"
 )
 
 // counts reports the channel a packet shows its sender on. Only packets the

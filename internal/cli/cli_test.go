@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"meshtastik/internal/device"
-	"meshtastik/internal/fakedevice"
-	"meshtastik/internal/transport"
+	"flokk/internal/device"
+	"flokk/internal/fakedevice"
+	"flokk/internal/transport"
 )
 
 // runCLI executes the command tree against a fake device. stdin only feeds

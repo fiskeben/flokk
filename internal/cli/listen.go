@@ -14,7 +14,7 @@ import (
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 	"github.com/spf13/cobra"
 
-	"meshtastik/internal/device"
+	"flokk/internal/device"
 )
 
 // errCountReached ends Listen once --count messages have been printed.

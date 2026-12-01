@@ -14,9 +14,9 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"meshtastik/internal/device"
-	"meshtastik/internal/fakedevice"
-	"meshtastik/internal/transport"
+	"flokk/internal/device"
+	"flokk/internal/fakedevice"
+	"flokk/internal/transport"
 )
 
 func TestConfigGet(t *testing.T) {

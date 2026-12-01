@@ -13,9 +13,9 @@ import (
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 	"google.golang.org/protobuf/proto"
 
-	"meshtastik/internal/configpath"
-	"meshtastik/internal/device"
-	"meshtastik/internal/transport"
+	"flokk/internal/configpath"
+	"flokk/internal/device"
+	"flokk/internal/transport"
 )
 
 const (

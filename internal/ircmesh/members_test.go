@@ -10,7 +10,7 @@ import (
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 	"google.golang.org/protobuf/proto"
 
-	"meshtastik/internal/device"
+	"flokk/internal/device"
 )
 
 func pkt(from, to, ch uint32, rx bool) *pb.MeshPacket {

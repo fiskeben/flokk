@@ -13,9 +13,9 @@ import (
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 	"google.golang.org/protobuf/proto"
 
-	"meshtastik/internal/channelurl"
-	"meshtastik/internal/device"
-	"meshtastik/internal/fakedevice"
+	"flokk/internal/channelurl"
+	"flokk/internal/device"
+	"flokk/internal/fakedevice"
 )
 
 func ctxT(t *testing.T) context.Context {

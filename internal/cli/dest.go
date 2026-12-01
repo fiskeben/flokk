@@ -7,12 +7,12 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"meshtastik/internal/configpath"
-	"meshtastik/internal/device"
+	"flokk/internal/configpath"
+	"flokk/internal/device"
 )
 
 // destAnnotation marks commands that accept --dest.
-const destAnnotation = "meshtastik/dest"
+const destAnnotation = "flokk/dest"
 
 // supportsDest marks cmds as accepting --dest and returns the first.
 func supportsDest(cmds ...*cobra.Command) *cobra.Command {

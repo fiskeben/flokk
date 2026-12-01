@@ -7,7 +7,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"meshtastik/internal/cli"
+	"flokk/internal/cli"
 )
 
 func main() {

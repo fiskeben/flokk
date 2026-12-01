@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"meshtastik/internal/device"
+	"flokk/internal/device"
 )
 
 // nodeRef is "!0000002a (Car)", or the bare id when the node has no name.

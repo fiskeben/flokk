@@ -12,7 +12,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"meshtastik/internal/configpath"
+	"flokk/internal/configpath"
 )
 
 // Change is one write to the node; exactly one field is set. Config and

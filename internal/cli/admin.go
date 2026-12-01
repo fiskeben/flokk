@@ -8,7 +8,7 @@ import (
 	"github.com/spf13/cobra"
 	"google.golang.org/protobuf/proto"
 
-	"meshtastik/internal/device"
+	"flokk/internal/device"
 )
 
 const (

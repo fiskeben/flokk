@@ -6,8 +6,8 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"meshtastik/internal/device"
-	"meshtastik/internal/irc"
+	"flokk/internal/device"
+	"flokk/internal/irc"
 )
 
 // An IRC client reacts to a message with TAGMSG <target>, tagged

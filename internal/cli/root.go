@@ -1,4 +1,4 @@
-// Package cli defines the meshtastik command tree.
+// Package cli defines the flokk command tree.
 package cli
 
 import (
@@ -16,14 +16,14 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"sigs.k8s.io/yaml"
 
-	"meshtastik/internal/daemon"
-	"meshtastik/internal/device"
-	"meshtastik/internal/devices"
-	"meshtastik/internal/nodeconn"
-	"meshtastik/internal/transport"
+	"flokk/internal/daemon"
+	"flokk/internal/device"
+	"flokk/internal/devices"
+	"flokk/internal/nodeconn"
+	"flokk/internal/transport"
 )
 
-// version is set at build time via -ldflags "-X meshtastik/internal/cli.version=...".
+// version is set at build time via -ldflags "-X flokk/internal/cli.version=...".
 var version = "dev"
 
 // ConnFlags holds the mutually exclusive connection selectors.
@@ -47,12 +47,12 @@ type Deps struct {
 	// means there are none and none can be saved.
 	DevicesFile string
 	// Getenv reads the environment variables that choose a connection
-	// (MESHTASTIK_DEVICE and the like); nil reads none.
+	// (FLOKK_DEVICE and the like); nil reads none.
 	Getenv func(string) string
 }
 
 // DefaultDeps returns dependencies wired to the real process environment.
-// Commands go through the daemon unless MESHTASTIK_NO_DAEMON is set.
+// Commands go through the daemon unless FLOKK_NO_DAEMON is set.
 func DefaultDeps() Deps {
 	d := Deps{
 		Dial:        nodeconn.Dial,
@@ -63,7 +63,7 @@ func DefaultDeps() Deps {
 		DevicesFile: devices.Path(),
 		Getenv:      os.Getenv,
 	}
-	if os.Getenv("MESHTASTIK_NO_DAEMON") == "" {
+	if os.Getenv("FLOKK_NO_DAEMON") == "" {
 		d.DaemonSocket = daemon.SocketPath()
 	}
 	return d
@@ -184,7 +184,7 @@ func terminalConfirm(prompt string) bool {
 func NewRoot(d Deps) *cobra.Command {
 	a := &app{Deps: d}
 	root := &cobra.Command{
-		Use:           "meshtastik",
+		Use:           "flokk",
 		Short:         "Administer a local Meshtastic node",
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -216,13 +216,13 @@ func NewRoot(d Deps) *cobra.Command {
 	pf.StringVar(&a.conn.Port, "port", "", "serial port path")
 	pf.StringVar(&a.conn.Host, "host", "", "TCP host[:port] (default port 4403)")
 	pf.StringVar(&a.conn.BLE, "ble", "", "BLE device name or address")
-	pf.StringVar(&a.device, "device", "", "connect to this named device (see 'meshtastik device'; also MESHTASTIK_DEVICE)")
+	pf.StringVar(&a.device, "device", "", "connect to this named device (see 'flokk device'; also FLOKK_DEVICE)")
 	root.RegisterFlagCompletionFunc("device", a.completeDevices)
 	pf.BoolVar(&a.asJSON, "json", false, "output JSON")
 	pf.BoolVar(&a.yes, "yes", false, "skip confirmations")
 	pf.BoolVar(&a.debug, "debug", false, "debug logging")
 	pf.StringVar(&a.dest, "dest", "", "administer this node over the mesh instead of the connected one: a !hex id, number or name")
-	pf.BoolVar(&a.noDaemon, "no-daemon", false, "connect to the node directly instead of through the background daemon (also MESHTASTIK_NO_DAEMON=1)")
+	pf.BoolVar(&a.noDaemon, "no-daemon", false, "connect to the node directly instead of through the background daemon (also FLOKK_NO_DAEMON=1)")
 	pf.DurationVar(&a.timeout, "timeout", 0, "timeout that bounds the handshake and each request, not the whole operation (0 = per-transport default; 30s per answer over the mesh)")
 
 	root.AddCommand(&cobra.Command{
@@ -230,7 +230,7 @@ func NewRoot(d Deps) *cobra.Command {
 		Short: "Print the version",
 		Args:  cobra.NoArgs,
 		Run: func(cmd *cobra.Command, args []string) {
-			fmt.Fprintf(cmd.OutOrStdout(), "meshtastik %s\n", version)
+			fmt.Fprintf(cmd.OutOrStdout(), "flokk %s\n", version)
 		},
 	})
 	root.AddCommand(newInfoCmd(a), newNodesCmd(a), newConfigCmd(a), newOwnerCmd(a),

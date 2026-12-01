@@ -13,7 +13,7 @@ import (
 	"github.com/spf13/cobra"
 	"google.golang.org/protobuf/proto"
 
-	"meshtastik/internal/device"
+	"flokk/internal/device"
 )
 
 // maxAdminKeys is how many admin keys a node holds (security.admin_key).
@@ -78,7 +78,7 @@ func newAdminKeyCmd(a *app) *cobra.Command {
 		Short: "Manage the public keys allowed to administer the node remotely",
 		Long: "Manage security.admin_key: the public keys (at most 3) of the nodes allowed to administer this node\n" +
 			"over the mesh. A key is base64:<32 bytes>, or a node whose public key the node list knows.\n" +
-			"meshtastik info shows a node's own public key.",
+			"flokk info shows a node's own public key.",
 	}
 	list := &cobra.Command{
 		Use:   "list",

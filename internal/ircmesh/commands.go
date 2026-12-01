@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"meshtastik/internal/irc"
+	"flokk/internal/irc"
 )
 
 func init() {

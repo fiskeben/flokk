@@ -15,10 +15,10 @@ import (
 	"github.com/spf13/cobra"
 	"google.golang.org/protobuf/proto"
 
-	"meshtastik/internal/backup"
-	"meshtastik/internal/channelurl"
-	"meshtastik/internal/configpath"
-	"meshtastik/internal/device"
+	"flokk/internal/backup"
+	"flokk/internal/channelurl"
+	"flokk/internal/configpath"
+	"flokk/internal/device"
 )
 
 // confirmOrAbort returns nil when --yes was given or the user confirms prompt.
@@ -104,7 +104,7 @@ const redactedKey = "<redacted; use config export>"
 
 // keySentinel stands in for the private key while marshalling; unredact then
 // swaps its base64 form for redactedKey.
-var keySentinel = []byte("meshtastik:redacted-private-key")
+var keySentinel = []byte("flokk:redacted-private-key")
 
 // redactKey returns cfg, or a copy with a non-empty private key replaced by
 // keySentinel.
@@ -145,8 +145,8 @@ func newConfigSetCmd(a *app) *cobra.Command {
 	return &cobra.Command{
 		Use:   "set <path> <value> [<path> <value>...]",
 		Short: "Set one or more config fields in a single verified edit",
-		Example: "  meshtastik config set lora.hop_limit 5 lora.tx_power 20\n" +
-			"  meshtastik config set -- lora.tx_power -5   # negative values need --",
+		Example: "  flokk config set lora.hop_limit 5 lora.tx_power 20\n" +
+			"  flokk config set -- lora.tx_power -5   # negative values need --",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 || len(args)%2 != 0 {
 				return errors.New("expected <path> <value> pairs")
@@ -395,7 +395,7 @@ func newConfigImportCmd(a *app) *cobra.Command {
 // 0600 in the same directory and renamed over path, so the private key in a
 // backup is never readable by others and a failure leaves no partial file.
 func writeFileAtomic(path string, data []byte) (err error) {
-	f, err := os.CreateTemp(filepath.Dir(path), ".meshtastik-export-*")
+	f, err := os.CreateTemp(filepath.Dir(path), ".flokk-export-*")
 	if err != nil {
 		return err
 	}

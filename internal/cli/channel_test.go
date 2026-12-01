@@ -9,8 +9,8 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"meshtastik/internal/channelurl"
-	"meshtastik/internal/fakedevice"
+	"flokk/internal/channelurl"
+	"flokk/internal/fakedevice"
 )
 
 func chans() [8]*pb.Channel {

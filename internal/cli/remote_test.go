@@ -10,7 +10,7 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"meshtastik/internal/fakedevice"
+	"flokk/internal/fakedevice"
 )
 
 // hill returns the fake's remote node Hill.
@@ -117,7 +117,7 @@ func TestDestSelfIsLocal(t *testing.T) {
 func TestDestRefusedBySend(t *testing.T) {
 	for _, args := range [][]string{{"send", "hi"}, {"listen"}, {"nodes"}, {"traceroute", "HIL1"}} {
 		_, _, err := runCLI(t, withHill(nil), "", append([]string{"--dest", "HIL1"}, args...)...)
-		if err == nil || !strings.Contains(err.Error(), "--dest is not supported by meshtastik "+args[0]) {
+		if err == nil || !strings.Contains(err.Error(), "--dest is not supported by flokk "+args[0]) {
 			t.Fatal(args, err)
 		}
 	}

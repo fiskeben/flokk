@@ -8,8 +8,8 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"meshtastik/internal/configpath"
-	"meshtastik/internal/transport"
+	"flokk/internal/configpath"
+	"flokk/internal/transport"
 )
 
 // LockoutRisks describes, in human sentences, how applying changes could cut

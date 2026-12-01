@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"meshtastik/internal/fakedevice"
-	"meshtastik/internal/transport"
+	"flokk/internal/fakedevice"
+	"flokk/internal/transport"
 )
 
 func TestRecvAfterCloseReturnsErrClosed(t *testing.T) {

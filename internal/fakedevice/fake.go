@@ -17,8 +17,8 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"meshtastik/internal/configpath"
-	"meshtastik/internal/transport"
+	"flokk/internal/configpath"
+	"flokk/internal/transport"
 )
 
 // Device is a fake node. Set fields before the first Dial; they are read under

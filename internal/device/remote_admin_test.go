@@ -7,8 +7,8 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"meshtastik/internal/device"
-	"meshtastik/internal/fakedevice"
+	"flokk/internal/device"
+	"flokk/internal/fakedevice"
 )
 
 var getOwner = &pb.AdminMessage{PayloadVariant: &pb.AdminMessage_GetOwnerRequest{GetOwnerRequest: true}}

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"meshtastik/internal/device"
-	"meshtastik/internal/irc"
+	"flokk/internal/device"
+	"flokk/internal/irc"
 )
 
 // Favourite nodes (is_favorite in the node DB) are voiced (+v) in every

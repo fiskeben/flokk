@@ -9,9 +9,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"meshtastik/internal/daemon"
-	"meshtastik/internal/nodeconn"
-	"meshtastik/internal/transport"
+	"flokk/internal/daemon"
+	"flokk/internal/nodeconn"
+	"flokk/internal/transport"
 )
 
 // daemonStartWait is how long to wait for a started daemon to answer.
@@ -36,7 +36,7 @@ func (a *app) daemonDialer(conn ConnFlags, backlog bool, timeout time.Duration) 
 		OnVersion: func(v string) {
 			if !a.versionNoted {
 				a.versionNoted = true
-				fmt.Fprintf(a.Stderr, "note: the daemon runs meshtastik %s, this is %s; run 'meshtastik daemon restart' to update it\n", v, version)
+				fmt.Fprintf(a.Stderr, "note: the daemon runs flokk %s, this is %s; run 'flokk daemon restart' to update it\n", v, version)
 			}
 		},
 	}
@@ -63,7 +63,7 @@ func newDaemonCmd(a *app) *cobra.Command {
 		Short: "Manage the background daemon that holds node connections",
 		Long: "Commands connect to nodes through a background daemon, which they start when it isn't running.\n" +
 			"The daemon keeps each node connection open between commands, lets several commands use a node at once,\n" +
-			"and keeps messages that arrive between listen runs. Use --no-daemon (or MESHTASTIK_NO_DAEMON=1) to connect directly.",
+			"and keeps messages that arrive between listen runs. Use --no-daemon (or FLOKK_NO_DAEMON=1) to connect directly.",
 	}
 	cmd.AddCommand(newDaemonRunCmd(a), newDaemonStartCmd(a), newDaemonStopCmd(a), newDaemonRestartCmd(a), newDaemonStatusCmd(a))
 	return cmd

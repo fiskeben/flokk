@@ -1,6 +1,6 @@
 // Command ircmesh serves a Meshtastic node as an IRC server: the node's
 // channels are IRC channels, other nodes are IRC users, and you are the
-// node. It reaches the node through the meshtastik daemon, and runs one
+// node. It reaches the node through the flokk daemon, and runs one
 // itself when none is running.
 package main
 
@@ -20,19 +20,19 @@ import (
 	"syscall"
 	"time"
 
-	"meshtastik/internal/daemon"
-	"meshtastik/internal/device"
-	"meshtastik/internal/devices"
-	"meshtastik/internal/ircmesh"
-	"meshtastik/internal/nodeconn"
-	"meshtastik/internal/transport"
+	"flokk/internal/daemon"
+	"flokk/internal/device"
+	"flokk/internal/devices"
+	"flokk/internal/ircmesh"
+	"flokk/internal/nodeconn"
+	"flokk/internal/transport"
 )
 
 // version is set at build time via -ldflags "-X main.version=...".
 var version = "dev"
 
 const (
-	daemonIdleTimeout = 30 * time.Minute // of a daemon ircmesh runs, as meshtastik's
+	daemonIdleTimeout = 30 * time.Minute // of a daemon ircmesh runs, as flokk's
 	daemonStartWait   = 5 * time.Second
 )
 
@@ -94,7 +94,7 @@ func run(ctx context.Context, args []string, d deps) error {
 	listen := fs.String("listen", "127.0.0.1:6667", "address to serve IRC on")
 	tlsCert := fs.String("tls-cert", "", "serve TLS with this certificate (PEM; needs --tls-key)")
 	tlsKey := fs.String("tls-key", "", "private key for --tls-cert (PEM)")
-	passFile := fs.String("password-file", "", "file holding the password clients must send (also MESHTASTIK_IRC_PASSWORD)")
+	passFile := fs.String("password-file", "", "file holding the password clients must send (also FLOKK_IRC_PASSWORD)")
 	active := fs.Duration("active", 6*time.Hour, "how long a node stays in a channel without being heard there")
 	longNicks := fs.Bool("long-nicks", true, "use nodes' long names as nicks (--long-nicks=false: their short names)")
 	history := fs.Int("history", 100, "messages kept per channel and per person for clients that connect later (0 = none)")
@@ -102,7 +102,7 @@ func run(ctx context.Context, args []string, d deps) error {
 	verbose := fs.Bool("verbose", false, "log activity to stderr: clients, the node link, messages sent and received (without their text), nodes joining and leaving")
 	debug := fs.Bool("debug", false, "log everything -verbose does, plus every IRC line and every packet; this logs message contents")
 	var sel nodeconn.Selection
-	fs.StringVar(&sel.Device, "device", "", "named device to serve (see meshtastik device list)")
+	fs.StringVar(&sel.Device, "device", "", "named device to serve (see flokk device list)")
 	fs.StringVar(&sel.Flags.Port, "port", "", "serial port of the node")
 	fs.StringVar(&sel.Flags.Host, "host", "", "host name or address of the node (TCP)")
 	fs.StringVar(&sel.Flags.BLE, "ble", "", "Bluetooth name or address of the node")
@@ -141,7 +141,7 @@ func run(ctx context.Context, args []string, d deps) error {
 	if (*tlsCert == "") != (*tlsKey == "") {
 		return errors.New("--tls-cert and --tls-key go together")
 	}
-	password := strings.TrimSpace(d.Getenv("MESHTASTIK_IRC_PASSWORD"))
+	password := strings.TrimSpace(d.Getenv("FLOKK_IRC_PASSWORD"))
 	if *passFile != "" {
 		b, err := os.ReadFile(*passFile)
 		if err != nil {
@@ -150,7 +150,7 @@ func run(ctx context.Context, args []string, d deps) error {
 		password = strings.TrimSpace(string(b))
 	}
 	if password == "" && needsPassword(*listen) {
-		return fmt.Errorf("listening on %s needs a password: set MESHTASTIK_IRC_PASSWORD or --password-file", *listen)
+		return fmt.Errorf("listening on %s needs a password: set FLOKK_IRC_PASSWORD or --password-file", *listen)
 	}
 	level := ircmesh.LogProblems
 	switch {
@@ -178,7 +178,7 @@ func run(ctx context.Context, args []string, d deps) error {
 			return hostDaemon(ctx, sock, d, &hosted)
 		},
 		OnVersion: func(v string) {
-			fmt.Fprintf(d.Stderr, "note: the daemon runs meshtastik %s, this is ircmesh %s\n", v, version)
+			fmt.Fprintf(d.Stderr, "note: the daemon runs flokk %s, this is ircmesh %s\n", v, version)
 		},
 	}
 	timeout := nodeconn.HandshakeTimeout(nodeconn.KindOf(r.Flags))
@@ -224,7 +224,7 @@ func run(ctx context.Context, args []string, d deps) error {
 }
 
 // hostDaemon serves the daemon on sock in this process until ctx ends, so
-// meshtastik commands can use it too. A daemon that another process
+// flokk commands can use it too. A daemon that another process
 // started first is fine.
 func hostDaemon(ctx context.Context, sock string, d deps, wg *sync.WaitGroup) error {
 	ln, err := daemon.Listen(sock)
@@ -235,7 +235,7 @@ func hostDaemon(ctx context.Context, sock string, d deps, wg *sync.WaitGroup) er
 		return fmt.Errorf("listen on %s: %w", sock, err)
 	}
 	srv := &daemon.Server{
-		Version:     version, // same release as meshtastik, so its commands see no mismatch
+		Version:     version, // same release as flokk, so its commands see no mismatch
 		Dial:        func(t daemon.Target) (transport.Dialer, error) { return d.Dial(nodeconn.FlagsFor(t)) },
 		IdleTimeout: daemonIdleTimeout,
 		Log:         d.Stderr,

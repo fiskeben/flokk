@@ -9,9 +9,9 @@ import (
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 	"google.golang.org/protobuf/proto"
 
-	"meshtastik/internal/configpath"
-	"meshtastik/internal/device"
-	"meshtastik/internal/fakedevice"
+	"flokk/internal/configpath"
+	"flokk/internal/device"
+	"flokk/internal/fakedevice"
 )
 
 var fastMesh = device.Options{MeshTimeout: 100 * time.Millisecond, ReconnectDelay: 10 * time.Millisecond, ReconnectTimeout: 2 * time.Second}
