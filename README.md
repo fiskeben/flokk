@@ -37,6 +37,20 @@ All three platforms build, including BLE support (tinygo bluetooth is compiled o
 
 All four builds were verified to succeed. None has been run against real hardware yet; see [docs/smoke-test.md](docs/smoke-test.md) for the hardware checklist.
 
+### Container
+
+The `Dockerfile` builds both programs; the default image is `ircmesh`, the long-running server, listening on all interfaces so it's reachable from outside the container. `make docker` builds both images, or `make docker-ircmesh` and `make docker-meshtastik` one each (`TAG` sets the tag):
+
+```
+make docker
+docker run -p 6667:6667 -e MESHTASTIK_IRC_PASSWORD=… \
+  -v ircmesh:/home/nonroot/.config/ircmesh ircmesh --host 192.168.1.10
+```
+
+The volume keeps channel memberships across recreated containers. Listening on `0.0.0.0` needs a password, as it does outside a container; `--listen` can still be overridden after the image name. A TCP node works from a container, a serial node needs `--device /dev/ttyUSB0`, and Bluetooth doesn't work in a container.
+
+The `meshtastik` image sets `MESHTASTIK_NO_DAEMON=1`, since the daemon would die with the container as soon as the command exits.
+
 ## Connecting
 
 Pick one transport with a global flag. With none, flokk looks for a serial port.

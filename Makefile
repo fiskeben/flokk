@@ -10,12 +10,14 @@ IRC_BINARY  := ircmesh
 IRC_PKG     := ./cmd/ircmesh
 IRC_LDFLAGS := -s -w -X main.version=$(VERSION)
 GORELEASER ?= go run github.com/goreleaser/goreleaser/v2@v2.20.3
+DOCKER     ?= docker
+TAG        ?= latest
 
 # Linux and Windows build without cgo; macOS needs cgo (BLE stack and
 # serial-port detection), so darwin targets build natively on a Mac.
 CROSS := linux/amd64 linux/arm64 windows/amd64
 
-.PHONY: all test race vet check build install build-all release-check snapshot clean
+.PHONY: all test race vet check build install build-all release-check snapshot docker docker-meshtastik docker-ircmesh clean
 
 all: check build
 
@@ -64,6 +66,16 @@ release-check:
 # cask (dist/homebrew/Casks/flokk.rb). Publishes nothing.
 snapshot:
 	HOMEBREW_TAP_GITHUB_TOKEN=unused $(GORELEASER) release --snapshot --clean
+
+# Container images. The default stage in the Dockerfile is ircmesh, the
+# long-running server; meshtastik is the one-shot CLI.
+docker: docker-ircmesh docker-meshtastik
+
+docker-ircmesh:
+	$(DOCKER) build --target ircmesh -t $(IRC_BINARY):$(TAG) .
+
+docker-meshtastik:
+	$(DOCKER) build --target meshtastik -t $(BINARY):$(TAG) .
 
 clean:
 	rm -rf $(BINARY) $(IRC_BINARY) $(DIST)
