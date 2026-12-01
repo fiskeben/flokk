@@ -259,6 +259,7 @@ git commit -m "docs: rename to flokk and add Meshtastic trademark statement (#17
 These change things outside this repo, so each needs the user's go-ahead:
 
 1. Rename the GitHub repo `fiskeben/meshtastik` → `fiskeben/flokk` (Settings → General). Check that the `HOMEBREW_TAP_GITHUB_TOKEN` secret is still there.
+   Then point the local checkout at it: `git remote set-url origin https://github.com/fiskeben/flokk.git` (otherwise local `make snapshot` output keeps the old download URLs).
 2. Tag the next release (`v0.9.0`) and paste `docs/release-notes-flokk.md` into the release.
 3. Once `Casks/flokk.rb` is in the tap: add `cask_renames.json` and delete `Casks/meshtastik.rb` (see `docs/releasing.md`).
 4. Reply on issue #17 and close it.
