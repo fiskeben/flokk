@@ -4,17 +4,17 @@ Run this checklist against a real node before a release. Repeat the core section
 
 - Serial: `--port <path>`
 - TCP: `--host <host>`
-- BLE: `--ble <name or address>` (find it with `meshtastik ble scan`)
+- BLE: `--ble <name or address>` (find it with `flokk ble scan`)
 
 Use a node you can reset. Firmware 2.5 or newer is required. Note firmware version, board and OS in your results.
 
 ## Preconditions
 
-- [ ] `meshtastik version` prints a version.
-- [ ] Back up first: `meshtastik config export -o pre-test.yaml` (the file holds the private key and has mode 0600; check with `ls -l`).
+- [ ] `flokk version` prints a version.
+- [ ] Back up first: `flokk config export -o pre-test.yaml` (the file holds the private key and has mode 0600; check with `ls -l`).
 - [ ] macOS only: on first BLE use the terminal app gets a Bluetooth permission prompt. Allow it. Note whether you had to re-run the command afterwards.
 - [ ] BLE: note the pairing PIN behaviour (prompt shown by the OS, fixed or random PIN, and whether a wrong or cancelled PIN gives a clear error).
-- [ ] macOS: `meshtastik ble scan` lists the node, and the address is a CoreBluetooth UUID (not a MAC). Using that UUID with `--ble` connects.
+- [ ] macOS: `flokk ble scan` lists the node, and the address is a CoreBluetooth UUID (not a MAC). Using that UUID with `--ble` connects.
 
 ## Core checks (per transport: serial / TCP / BLE)
 
@@ -92,12 +92,12 @@ Run `ircmesh --device <name>` (or `--host`/`--port`/`--ble`) and repeat with eac
 - [ ] The client registers and is renamed to the node's nick, its long name with spaces as `_`. A node that was never named shows up by its short name, not `Meshtastic_xxxx`. With `--long-nicks=false`, nicks are short names, and an emoji short name falls back to the long name.
 - [ ] Every channel is joined (`#LongFast` or the primary's name, plus private channels), and each topic shows its index, preset and key type.
 - [ ] Channel member lists match which nodes the phone app shows on each channel.
-- [ ] With `--telemetry 2m`, a `node: battery …` notice shows up in the server window every 2 minutes, with values matching `meshtastik info` (a node on USB power says `external power`). `/motd` shows the same line; with `--telemetry 0` no notices come.
+- [ ] With `--telemetry 2m`, a `node: battery …` notice shows up in the server window every 2 minutes, with values matching `flokk info` (a node on USB power says `external power`). `/motd` shows the same line; with `--telemetry 0` no notices come.
 - [ ] Favourite nodes show as `+nick` in the channels they're in, and `&Favorites` lists every favourite. `/mode #<channel> +v <nick>` makes a node a favourite (the app's node list shows the star after it re-reads), and `/kick &Favorites <nick>` removes it; both show up as MODE/JOIN/KICK lines. A favourite set in the app shows up within 10 minutes. A message to `&Favorites` is refused.
-- [ ] `&AllNodes` lists every node in `meshtastik nodes` but the connected node, and its topic counts them. A message to it is refused. A node heard for the first time joins it.
+- [ ] `&AllNodes` lists every node in `flokk nodes` but the connected node, and its topic counts them. A message to it is refused. A node heard for the first time joins it.
 - [ ] A message in a channel from the phone app or another node shows up from the right nick. A message sent from IRC arrives on the other device.
 - [ ] Optional, with a client that shows reactions (gamja, Goguma): a channel message sent from IRC gets ✅ once a neighbouring node relays it; with no neighbour (a one-node mesh) there is no ✅, but also no failure notice.
-- [ ] `/trace <nick>` (`/quote TRACE <nick>` in HexChat) shows the route there and back in the server window, matching `meshtastik traceroute <nick>`. A second `/trace` while the first waits is refused with a notice.
+- [ ] `/trace <nick>` (`/quote TRACE <nick>` in HexChat) shows the route there and back in the server window, matching `flokk traceroute <nick>`. A second `/trace` while the first waits is refused with a notice.
 - [ ] With `--verbose`, stderr shows clients connecting, messages sent and received (without text) and nodes joining channels; with `--debug`, raw IRC lines and packets too, and `PASS` shows as `****`.
 - [ ] `/msg <nick> hi` arrives as a direct message. A DM to a node that is off gives a "not delivered" notice within about 30 s.
 - [ ] Optional, with a client that shows reactions (gamja, Goguma): a DM to a node that is on gets ✅ on the message, and one to a node that is off gets ❌ along with the notice. What you send shows up once, not twice (`echo-message`).
@@ -108,10 +108,10 @@ Run `ircmesh --device <name>` (or `--host`/`--port`/`--ble`) and repeat with eac
 - [ ] Messages from before the client connected, including ones you sent from IRC, are replayed on connect (with their original timestamps in WeeChat/HexChat), and again on every later connect.
 - [ ] Optional, with a `draft/chathistory` client (gamja, Goguma, senpai): nothing is replayed on connect, the client loads recent history itself, and scrolling back loads older messages.
 - [ ] Two clients at once: what one sends shows up in the other.
-- [ ] `meshtastik send "from cli"` shows up in IRC from your nick.
+- [ ] `flokk send "from cli"` shows up in IRC from your nick.
 - [ ] Rebooting the node gives "mesh link down" and then "mesh link back up" notices; messages sent in between are refused, not sent late.
-- [ ] Renaming a channel with `meshtastik channel` makes clients leave the old name and join the new one within 10 minutes (or right after a reboot).
-- [ ] `--listen 0.0.0.0:6667` without a password is refused. With `MESHTASTIK_IRC_PASSWORD` set, a client without the password is rejected.
+- [ ] Renaming a channel with `flokk channel` makes clients leave the old name and join the new one within 10 minutes (or right after a reboot).
+- [ ] `--listen 0.0.0.0:6667` without a password is refused. With `FLOKK_IRC_PASSWORD` set, a client without the password is rejected.
 
 ## Wrap-up
 
