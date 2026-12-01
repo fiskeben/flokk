@@ -1,8 +1,8 @@
-BINARY  := meshtastik
-PKG     := ./cmd/meshtastik
+BINARY  := flokk
+PKG     := ./cmd/flokk
 DIST    := dist
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-LDFLAGS := -s -w -X meshtastik/internal/cli.version=$(VERSION)
+LDFLAGS := -s -w -X flokk/internal/cli.version=$(VERSION)
 IRC_BINARY  := ircmesh
 IRC_PKG     := ./cmd/ircmesh
 IRC_LDFLAGS := -s -w -X main.version=$(VERSION)
@@ -54,7 +54,7 @@ release-check:
 	$(GORELEASER) check
 
 # Full local dry run of a release into dist/: every archive plus the Homebrew
-# cask (dist/homebrew/Casks/meshtastik.rb). Publishes nothing.
+# cask (dist/homebrew/Casks/flokk.rb). Publishes nothing.
 snapshot:
 	HOMEBREW_TAP_GITHUB_TOKEN=unused $(GORELEASER) release --snapshot --clean
 

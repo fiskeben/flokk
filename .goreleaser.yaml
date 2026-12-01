@@ -3,24 +3,24 @@
 # See docs/releasing.md.
 version: 2
 
-project_name: meshtastik
+project_name: flokk
 
 builds:
   # macOS needs cgo (BLE stack and serial-port detection), so darwin builds
   # run on a Mac; Go passes -arch to clang, so one Mac builds both arches.
   - id: darwin
-    main: ./cmd/meshtastik
-    binary: meshtastik
+    main: ./cmd/flokk
+    binary: flokk
     env: [CGO_ENABLED=1]
     goos: [darwin]
     goarch: [amd64, arm64]
     flags: [-trimpath]
-    ldflags: -s -w -X meshtastik/internal/cli.version={{ .Version }}
+    ldflags: -s -w -X flokk/internal/cli.version={{ .Version }}
     mod_timestamp: "{{ .CommitTimestamp }}"
 
   - id: other
-    main: ./cmd/meshtastik
-    binary: meshtastik
+    main: ./cmd/flokk
+    binary: flokk
     env: [CGO_ENABLED=0]
     goos: [linux, windows]
     goarch: [amd64, arm64]
@@ -28,7 +28,7 @@ builds:
       - goos: windows
         goarch: arm64
     flags: [-trimpath]
-    ldflags: -s -w -X meshtastik/internal/cli.version={{ .Version }}
+    ldflags: -s -w -X flokk/internal/cli.version={{ .Version }}
     mod_timestamp: "{{ .CommitTimestamp }}"
 
   # ircmesh: the IRC bridge, built the same two ways.
@@ -88,9 +88,9 @@ release:
   prerelease: auto
 
 homebrew_casks:
-  - name: meshtastik
-    binaries: [meshtastik, ircmesh]
-    homepage: https://github.com/fiskeben/meshtastik
+  - name: flokk
+    binaries: [flokk, ircmesh]
+    homepage: https://github.com/fiskeben/flokk
     description: Administer a local Meshtastic radio node over serial, TCP or BLE, and chat on the mesh from IRC
     repository:
       owner: fiskeben
@@ -99,7 +99,7 @@ homebrew_casks:
     commit_author:
       name: goreleaserbot
       email: bot@goreleaser.com
-    commit_msg_template: "meshtastik {{ .Tag }}"
+    commit_msg_template: "flokk {{ .Tag }}"
     # Pre-release tags (v1.0.0-rc1) publish a GitHub release but leave the tap alone.
     skip_upload: auto
     hooks:
@@ -108,6 +108,6 @@ homebrew_casks:
         # refuses to run a quarantined download.
         install_steps: |
           on_macos do
-            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/meshtastik"]
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/flokk"]
             run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/ircmesh"]
           end
