@@ -33,7 +33,16 @@ func TestMain(m *testing.M) {
 		main()
 		os.Exit(0)
 	}
-	os.Exit(m.Run())
+	// Keep the runs of main away from the real devices file, which
+	// devices.Path would otherwise read, and move from meshtastik.
+	dir, err := os.MkdirTemp("", "flokk-test")
+	if err != nil {
+		panic(err)
+	}
+	os.Setenv("FLOKK_DEVICES", filepath.Join(dir, "devices.yaml"))
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
 }
 
 func TestInterruptCancelsTheCommand(t *testing.T) {

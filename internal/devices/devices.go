@@ -5,6 +5,7 @@ package devices
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -95,7 +96,8 @@ func CheckName(name string) error {
 }
 
 // Path is where the devices file lives: $FLOKK_DEVICES, else
-// devices.yaml in the user's config directory under flokk.
+// devices.yaml in the user's config directory under flokk. A config folder
+// left by meshtastik, as the tool was called before, is moved there first.
 func Path() string {
 	if p := os.Getenv("FLOKK_DEVICES"); p != "" {
 		return p
@@ -104,7 +106,21 @@ func Path() string {
 	if err != nil {
 		return ""
 	}
+	migrateLegacyDir(dir)
 	return filepath.Join(dir, "flokk", "devices.yaml")
+}
+
+// migrateLegacyDir renames configDir/meshtastik to configDir/flokk when only
+// the former exists. It says nothing and gives up quietly on any error.
+func migrateLegacyDir(configDir string) {
+	old, cur := filepath.Join(configDir, "meshtastik"), filepath.Join(configDir, "flokk")
+	if fi, err := os.Stat(old); err != nil || !fi.IsDir() {
+		return
+	}
+	if _, err := os.Lstat(cur); !errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+	_ = os.Rename(old, cur)
 }
 
 // Load reads the file at path; a missing file is an empty one.
