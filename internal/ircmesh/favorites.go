@@ -227,7 +227,7 @@ func (s *Server) cmdKick(c *client, m irc.Message) {
 		c.queue(s.numeric(c, "482", allName, "Nodes are in "+allName+" while they are in the node DB"))
 		return
 	case i != favChan:
-		c.queue(s.numeric(c, "482", s.chanName(i), "Nodes leave the node's channels when they aren't heard there"))
+		c.queue(s.numeric(c, "482", s.chanName(i), "Nodes leave the node's channels when they haven't been heard for a while"))
 		return
 	}
 	for nick := range strings.SplitSeq(m.Params[1], ",") {

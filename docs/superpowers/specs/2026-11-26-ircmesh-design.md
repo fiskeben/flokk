@@ -77,8 +77,8 @@ For reaching the daemon:
 - `--password-file path`, or `MESHTASTIK_IRC_PASSWORD`: the `PASS` clients
   must send. Never a plain flag, so it stays out of `ps` and shell history.
   On a non-loopback listen address `ircmesh` refuses to start without one.
-- `--active dur` (default `24h`): how long a node stays in a channel without
-  being heard there.
+- `--active dur` (default `6h`): how long a node stays in its channels
+  without being heard.
 - Device selection: `--device`, `--host`, `--port`, `--ble`.
 
 ### IRC protocol baseline
@@ -139,23 +139,35 @@ shows the full identity. A node whose names change gets a `NICK` change.
 ### Membership
 
 A node may listen on several channels, but the firmware only records the
-one it was last heard on (`NodeInfo.channel`). Membership is therefore
-"channels we have heard this node on":
+one it was last heard on (`NodeInfo.channel`), and nothing on the mesh
+announces which channel keys a node holds. The only evidence is a packet
+from it that the node decoded with a channel's key. A node sends its
+periodic packets (node info, position, telemetry) only on its primary
+channel, so on a secondary channel it is mostly heard when it talks.
+Membership is therefore "the channels we have heard this node use", kept
+alive by hearing the node at all:
 
-- `ircmesh` keeps a last-heard time per (node, channel index). Any packet
-  from a node on a channel — not just text — makes it a member there
-  (`JOIN`).
-- Each membership ages out on its own after `--active` (24 h) without
-  hearing the node on that channel: `PART :not heard on this channel for
-  24h`. When a node's last membership ends it gets `QUIT :timed out`.
-- At startup each node is seeded with one membership: its
-  `NodeInfo.channel` (missing or 0: primary) at its `last_heard`.
-- The pairs are saved to `<os.UserConfigDir>/ircmesh/members-<node id>.json`
-  so a restart doesn't drop everyone back to one channel. This is the only
-  state `ircmesh` persists.
-- A node that sends text on a channel it isn't a member of is JOINed there
-  before the message is delivered; clients never see a message from a
-  non-member.
+- Any packet from a node that the node decoded with a channel's key makes
+  it a member of that channel (`JOIN`): broadcasts of every kind, and
+  direct packets encrypted with a channel key (DMs from nodes without PKI,
+  replies to requests, routing ACKs). PKI-encrypted packets and packets
+  the node couldn't decode (a channel hash only) say nothing, nor does
+  relaying, which needs no key.
+- A node that sends text on a channel is JOINed there before the message
+  is delivered; clients never see a message from a non-member.
+- `ircmesh` keeps one last-heard time per node: the last such packet from
+  it on any channel. When it is older than `--active` (6 h), the node
+  leaves all its channels at once: `QUIT :timed out`, or `PART :not heard
+  for 6h` for a client that still sees it in `&Favorites` or `&AllNodes`.
+- At startup the node DB adds, for each node heard within `--active`, its
+  `NodeInfo.channel` and `last_heard`. Channel 0 adds no membership: an
+  unset channel reads as 0 too, and the firmware also records the channel
+  of direct messages there.
+- Each node's channels and last-heard time are saved to
+  `<os.UserConfigDir>/ircmesh/members-<node id>.json` (version 2) so a
+  restart doesn't drop everyone back to one channel. A version 1 file (one
+  time per node and channel) loads without its channel 0 rows, which may
+  have come from the node DB's unset channel.
 - `PRIVMSG <nick>` and `WHOIS <nick>` resolve against the whole node DB, so
   nodes that are in no channel (offline) can still be messaged and looked
   up; `WHOIS` shows their last-heard time.

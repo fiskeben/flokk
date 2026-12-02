@@ -251,11 +251,11 @@ func (s *Server) age() {
 		if !ok {
 			continue
 		}
-		s.verbosef("%s left %s (not heard there for %s)", s.dir.nick(ch.Node), name, s.activeText())
+		s.verbosef("%s left %s (not heard for %s)", s.dir.nick(ch.Node), name, s.activeText())
 		if quit[ch.Node] == nil {
 			quit[ch.Node] = map[*client]bool{}
 		}
-		s.leave(ch.Node, ch.Channel, "not heard on this channel for "+s.activeText(), "timed out", quit[ch.Node])
+		s.leave(ch.Node, ch.Channel, "not heard for "+s.activeText(), "timed out", quit[ch.Node])
 	}
 	s.save()
 }

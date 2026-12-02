@@ -214,7 +214,7 @@ func TestFavoriteAgesOutWithoutQuitting(t *testing.T) {
 	c.register("foo")
 	clk.advance(6 * time.Hour)
 	h.srv.age()
-	c.expect(`^:AS02!1bf0411d@mesh PART #Ryfylke :not heard on this channel for 6h$`)
+	c.expect(`^:AS02!1bf0411d@mesh PART #Ryfylke :not heard for 6h$`)
 	c.expectNone(` QUIT `, 100*time.Millisecond)
 	c.send("NAMES &Favorites")
 	c.expect(` 353 Ricco = &Favorites :Ricco \+OLD \+AS02$`)

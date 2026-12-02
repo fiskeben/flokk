@@ -95,7 +95,7 @@ func run(ctx context.Context, args []string, d deps) error {
 	tlsCert := fs.String("tls-cert", "", "serve TLS with this certificate (PEM; needs --tls-key)")
 	tlsKey := fs.String("tls-key", "", "private key for --tls-cert (PEM)")
 	passFile := fs.String("password-file", "", "file holding the password clients must send (also FLOKK_IRC_PASSWORD)")
-	active := fs.Duration("active", 6*time.Hour, "how long a node stays in a channel without being heard there")
+	active := fs.Duration("active", 6*time.Hour, "how long a node stays in its channels without being heard")
 	longNicks := fs.Bool("long-nicks", true, "use nodes' long names as nicks (--long-nicks=false: their short names)")
 	history := fs.Int("history", 100, "messages kept per channel and per person for clients that connect later (0 = none)")
 	telemetry := fs.Duration("telemetry", time.Hour, "how often to post the node's telemetry to the server window (0 = never)")

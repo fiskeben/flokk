@@ -22,18 +22,24 @@ func pkt(from, to, ch uint32, rx bool) *pb.MeshPacket {
 	return p
 }
 
-func TestCountsOnlyDecodedBroadcasts(t *testing.T) {
-	if ch, ok := counts(pkt(7, device.Broadcast, 4, true), selfNum); !ok || ch != 4 {
-		t.Fatal(ch, ok)
+func TestCountsPacketsDecodedWithAChannelKey(t *testing.T) {
+	good := map[string]*pb.MeshPacket{
+		"broadcast":       pkt(7, device.Broadcast, 4, true),
+		"direct to self":  pkt(7, selfNum, 2, true),
+		"direct to other": pkt(7, 9, 3, true),
+	}
+	for name, p := range good {
+		if ch, ok := counts(p, selfNum); !ok || ch != int(p.GetChannel()) {
+			t.Errorf("%s: %d %v", name, ch, ok)
+		}
 	}
 	encrypted := &pb.MeshPacket{From: 7, To: device.Broadcast, Channel: 0x8b, RxTime: proto.Uint32(1),
 		PayloadVariant: &pb.MeshPacket_Encrypted{Encrypted: []byte{1, 2}}}
-	pki := pkt(7, device.Broadcast, 0, true)
+	pki := pkt(7, selfNum, 0, true)
 	pki.PkiEncrypted = true
 	bad := map[string]*pb.MeshPacket{
 		"encrypted": encrypted,
 		"pki":       pki,
-		"to self":   pkt(7, selfNum, 0, true),
 		"from self": pkt(selfNum, device.Broadcast, 0, true),
 		"index 8+":  pkt(7, device.Broadcast, 8, true),
 	}
@@ -64,33 +70,39 @@ func TestHeardJoinsOnce(t *testing.T) {
 	}
 }
 
-func TestExpirePerChannel(t *testing.T) {
-	m := newMembership(24 * time.Hour)
+func TestExpireWholeNode(t *testing.T) {
+	m := newMembership(6 * time.Hour)
 	t0 := time.Now()
 	m.heard(7, 0, t0)
-	m.heard(7, 4, t0.Add(20*time.Hour))
-	if got := m.expire(t0.Add(25 * time.Hour)); !slices.Equal(got, []change{{7, 0}}) {
+	m.heard(7, 4, t0)
+	m.heard(7, 0, t0.Add(5*time.Hour)) // heard on channel 0 only
+	if got := m.expire(t0.Add(10 * time.Hour)); len(got) != 0 {
+		t.Fatal("left a channel while heard on another", got)
+	}
+	if got := m.expire(t0.Add(11*time.Hour + time.Second)); !slices.Equal(got, []change{{7, 0}, {7, 4}}) {
 		t.Fatal(got)
 	}
-	if got := m.expire(t0.Add(45 * time.Hour)); !slices.Equal(got, []change{{7, 4}}) {
-		t.Fatal(got)
-	}
-	if len(m.channels(7)) != 0 {
-		t.Fatal(m.channels(7))
+	if len(m.channels(7)) != 0 || !m.lastHeard(7).IsZero() {
+		t.Fatal(m.channels(7), m.lastHeard(7))
 	}
 }
 
 func TestSeed(t *testing.T) {
 	m := newMembership(24 * time.Hour)
 	now := time.Now()
+	m.heard(10, 4, now.Add(-3*time.Hour))
 	m.seed(map[uint32]*pb.NodeInfo{
 		7:       {Num: 7, Channel: 4, LastHeard: uint32(now.Add(-time.Hour).Unix())},
-		8:       {Num: 8, Channel: 0, LastHeard: uint32(now.Add(-30 * time.Hour).Unix())},
+		8:       {Num: 8, Channel: 4, LastHeard: uint32(now.Add(-30 * time.Hour).Unix())},
 		9:       {Num: 9, LastHeard: uint32(now.Add(-time.Hour).Unix())},
-		selfNum: {Num: selfNum, LastHeard: uint32(now.Unix())},
+		10:      {Num: 10, LastHeard: uint32(now.Add(-time.Hour).Unix())},
+		selfNum: {Num: selfNum, Channel: 4, LastHeard: uint32(now.Unix())},
 	}, selfNum, now)
-	if !slices.Equal(m.members(4), []uint32{7}) || !slices.Equal(m.members(0), []uint32{9}) {
-		t.Fatal(m.members(4), m.members(0))
+	if !slices.Equal(m.members(4), []uint32{7, 10}) || len(m.members(0)) != 0 {
+		t.Fatal("channel 0 in the node DB may be no channel at all", m.members(4), m.members(0))
+	}
+	if !m.lastHeard(10).Equal(time.Unix(now.Add(-time.Hour).Unix(), 0)) {
+		t.Fatal("the node DB's newer last_heard was ignored", m.lastHeard(10))
 	}
 	m.heard(7, 4, now)
 	m.seed(map[uint32]*pb.NodeInfo{7: {Num: 7, Channel: 4, LastHeard: uint32(now.Add(-time.Hour).Unix())}}, selfNum, now)
@@ -125,11 +137,37 @@ func TestSaveLoad(t *testing.T) {
 	}
 }
 
+func TestLoadVersion1(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "members.json")
+	now := time.Now().UTC().Truncate(time.Second)
+	v1 := `{"version":1,"members":[
+		{"node":7,"channel":0,"heard":"` + now.Format(time.RFC3339) + `"},
+		{"node":7,"channel":4,"heard":"` + now.Add(-time.Hour).Format(time.RFC3339) + `"},
+		{"node":8,"channel":0,"heard":"` + now.Format(time.RFC3339) + `"}]}`
+	if err := os.WriteFile(path, []byte(v1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := newMembership(24 * time.Hour)
+	if err := m.load(path); err != nil {
+		t.Fatal(err)
+	}
+	// channel 0 may have come from the node DB's unset channel: dropped
+	if !slices.Equal(m.channels(7), []int{4}) || len(m.channels(8)) != 0 {
+		t.Fatal(m.channels(7), m.channels(8))
+	}
+	if !m.lastHeard(7).Equal(now) {
+		t.Fatal(m.lastHeard(7))
+	}
+}
+
 func TestDropChannel(t *testing.T) {
 	m := newMembership(24 * time.Hour)
-	m.heard(7, 4, time.Now())
+	now := time.Now()
+	m.heard(7, 4, now)
+	m.heard(8, 4, now)
+	m.heard(8, 0, now)
 	m.dropChannel(4)
-	if len(m.members(4)) != 0 {
-		t.Fatal(m.members(4))
+	if len(m.members(4)) != 0 || len(m.channels(7)) != 0 || !slices.Equal(m.channels(8), []int{0}) {
+		t.Fatal(m.members(4), m.channels(7), m.channels(8))
 	}
 }

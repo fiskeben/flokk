@@ -70,7 +70,7 @@ func TestDirectMessage(t *testing.T) {
 	c := h.dial(t)
 	c.register("foo")
 	p := rx(arveNum, 0, "psst")
-	p.To = selfNum
+	p.To, p.PkiEncrypted = selfNum, true // says nothing about its channels
 	h.d.Inject(p)
 	c.expect(`^:AS02!1bf0411d@mesh PRIVMSG Ricco :?psst$`)
 	c.send("NAMES #LongFast")
@@ -133,21 +133,52 @@ func TestPartStopsDelivery(t *testing.T) {
 	c.expect(`PRIVMSG #Ryfylke :?shown$`)
 }
 
-func TestAgingPartsAndQuits(t *testing.T) {
+// telemetryPkt is a telemetry broadcast from a node, received on channel
+// ch: what a node sends on its primary channel without anyone talking.
+func telemetryPkt(from, ch uint32) *pb.MeshPacket {
+	p := rx(from, ch, "")
+	p.GetDecoded().Portnum = pb.PortNum_TELEMETRY_APP
+	return p
+}
+
+func TestHeardOnPrimaryKeepsEveryChannel(t *testing.T) {
 	clk := &clock{}
 	h := newHarness(t, withNodes(newFake()), func(c *Config) { c.Now = clk.now })
 	c := h.dial(t)
 	c.register("foo")
 	c.send("PART &AllNodes") // else AS02 stays there for this client
-	h.d.Inject(rx(arveNum, 0, "hi"))
-	c.expect(`PRIVMSG #LongFast :?hi$`)
+	h.d.Inject(telemetryPkt(arveNum, 0))
+	c.expect(`^:AS02!1bf0411d@mesh JOIN :?#LongFast$`)
 	clk.advance(5*time.Hour + 30*time.Minute)
+	h.d.Inject(telemetryPkt(arveNum, 0))
+	settle()
+	clk.advance(5*time.Hour + 30*time.Minute) // #Ryfylke last heard 12 h ago
 	h.srv.age()
-	c.expect(`^:AS02!1bf0411d@mesh PART #Ryfylke :not heard on this channel for 6h$`)
-	c.expectNone(` QUIT `, 100*time.Millisecond)
+	c.expectNone(` (QUIT|PART) `, 100*time.Millisecond)
 	clk.advance(time.Hour)
 	h.srv.age()
 	c.expect(`^:AS02!1bf0411d@mesh QUIT :timed out$`)
+}
+
+func TestAnyBroadcastJoins(t *testing.T) {
+	h := newHarness(t, withNodes(newFake()), nil)
+	c := h.dial(t)
+	c.register("foo")
+	p := rx(oldNum, 0, "")
+	p.GetDecoded().Portnum = pb.PortNum_WAYPOINT_APP
+	h.d.Inject(p)
+	c.expect(`^:OLD!00000005@mesh JOIN :?#LongFast$`)
+}
+
+func TestDirectWithChannelKeyJoins(t *testing.T) {
+	h := newHarness(t, withNodes(newFake()), nil)
+	c := h.dial(t)
+	c.register("foo")
+	p := rx(oldNum, 4, "psst")
+	p.To = selfNum
+	h.d.Inject(p)
+	c.expect(`^:OLD!00000005@mesh JOIN :?#Ryfylke$`)
+	c.expect(`PRIVMSG Ricco :?psst$`)
 }
 
 func TestStalledClientIsDropped(t *testing.T) {
