@@ -147,6 +147,7 @@ func TestHeardOnPrimaryKeepsEveryChannel(t *testing.T) {
 	c := h.dial(t)
 	c.register("foo")
 	c.send("PART &AllNodes") // else AS02 stays there for this client
+	c.expect(` PART &AllNodes`)
 	h.d.Inject(telemetryPkt(arveNum, 0))
 	c.expect(`^:AS02!1bf0411d@mesh JOIN :?#LongFast$`)
 	clk.advance(5*time.Hour + 30*time.Minute)
