@@ -14,15 +14,15 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 make install DESTDIR=/out && \
     mkdir -p /out/state
 
-# meshtastik: the one-shot CLI. Each command starts a background daemon, which
+# flokk: the one-shot CLI. Each command starts a background daemon, which
 # would die with the container as soon as the command exits, so it connects
-# directly unless the user overrides MESHTASTIK_NO_DAEMON.
-FROM gcr.io/distroless/static-debian12:nonroot AS meshtastik
-COPY --from=builder /out/usr/local/bin/meshtastik /usr/local/bin/
-# distroless sets no HOME, which meshtastik needs for its device list.
+# directly unless the user overrides FLOKK_NO_DAEMON.
+FROM gcr.io/distroless/static-debian12:nonroot AS flokk
+COPY --from=builder /out/usr/local/bin/flokk /usr/local/bin/
+# distroless sets no HOME, which flokk needs for its device list.
 ENV HOME=/home/nonroot
-ENV MESHTASTIK_NO_DAEMON=1
-ENTRYPOINT ["/usr/local/bin/meshtastik"]
+ENV FLOKK_NO_DAEMON=1
+ENTRYPOINT ["/usr/local/bin/flokk"]
 
 # ircmesh: the long-running IRC server, and the default build target.
 FROM gcr.io/distroless/static-debian12:nonroot AS ircmesh

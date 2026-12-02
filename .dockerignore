@@ -1,5 +1,5 @@
 # Build output, not build input. .git stays: make takes the version from
 # git describe.
 /dist/
-/meshtastik
+/flokk
 /ircmesh

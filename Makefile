@@ -17,7 +17,7 @@ TAG        ?= latest
 # serial-port detection), so darwin targets build natively on a Mac.
 CROSS := linux/amd64 linux/arm64 windows/amd64
 
-.PHONY: all test race vet check build install build-all release-check snapshot docker docker-meshtastik docker-ircmesh clean
+.PHONY: all test race vet check build install build-all release-check snapshot docker docker-flokk docker-ircmesh clean
 
 all: check build
 
@@ -68,14 +68,14 @@ snapshot:
 	HOMEBREW_TAP_GITHUB_TOKEN=unused $(GORELEASER) release --snapshot --clean
 
 # Container images. The default stage in the Dockerfile is ircmesh, the
-# long-running server; meshtastik is the one-shot CLI.
-docker: docker-ircmesh docker-meshtastik
+# long-running server; flokk is the one-shot CLI.
+docker: docker-ircmesh docker-flokk
 
 docker-ircmesh:
 	$(DOCKER) build --target ircmesh -t $(IRC_BINARY):$(TAG) .
 
-docker-meshtastik:
-	$(DOCKER) build --target meshtastik -t $(BINARY):$(TAG) .
+docker-flokk:
+	$(DOCKER) build --target flokk -t $(BINARY):$(TAG) .
 
 clean:
 	rm -rf $(BINARY) $(IRC_BINARY) $(DIST)
