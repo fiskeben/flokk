@@ -515,8 +515,8 @@ func (s *session) handle(ctx context.Context, m *pb.ToRadio) bool {
 			}
 		}
 		return true
-	case *pb.ToRadio_Heartbeat, *pb.ToRadio_Disconnect:
-		return true // the hub keeps its own connection alive
+	case *pb.ToRadio_Disconnect:
+		return true // the node link is shared; the client ending its session is enough
 	case *pb.ToRadio_Packet:
 		if v.Packet.GetDecoded().GetPortnum() == pb.PortNum_ADMIN_APP && s.h.isLocal(v.Packet.GetTo()) {
 			s.h.markStale() // remote admin does not change the connected node

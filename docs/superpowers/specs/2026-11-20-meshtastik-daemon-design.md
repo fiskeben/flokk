@@ -92,8 +92,10 @@ restart`; a different `version` only prints that hint on stderr.
   re-reads the node's config (a want_config of its own) when the cache is
   stale: after any admin packet from a client, after the node reports a
   reboot, or 10 minutes after the last read.
-- Client heartbeats are dropped (the hub sends its own); other `ToRadio`
-  messages go to the node.
+- Client `disconnect` messages are dropped (the node link is shared); other
+  `ToRadio` messages, heartbeats included, go to the node. (Heartbeats were
+  dropped at first, but the Meshtastic apps wait for the queue status the
+  node sends back and drop the link without it.)
 - Non-packet `FromRadio` messages after the handshake (`rebooted`, queue
   status, client notifications) are forwarded to clients.
 - When the node connection drops, the hub closes every client connection,
