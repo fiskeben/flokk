@@ -80,6 +80,22 @@ func Request(ctx context.Context, sock string, h Hello) (Reply, error) {
 // Connect attaches to the daemon's connection to h.Target (h.Op is set to
 // connect) and returns it as a transport.Conn of the node's transport kind.
 func Connect(ctx context.Context, sock string, h Hello) (transport.Conn, Reply, error) {
+	conn, r, err := ConnectRaw(ctx, sock, h)
+	if err != nil {
+		return nil, r, err
+	}
+	kind, err := Target{Kind: r.Kind}.TransportKind()
+	if err != nil {
+		conn.Close()
+		return nil, r, fmt.Errorf("daemon: %w", err)
+	}
+	return transport.NewStreamConn(conn, kind, nil), r, nil
+}
+
+// ConnectRaw is Connect without the framing: after the reply, the returned
+// connection carries the node's framed ToRadio/FromRadio stream as bytes,
+// for clients that relay it rather than decode it.
+func ConnectRaw(ctx context.Context, sock string, h Hello) (net.Conn, Reply, error) {
 	h.Op = OpConnect
 	conn, err := dial(ctx, sock)
 	if err != nil {
@@ -91,12 +107,7 @@ func Connect(ctx context.Context, sock string, h Hello) (transport.Conn, Reply, 
 		conn.Close()
 		return nil, r, err
 	}
-	kind, err := Target{Kind: r.Kind}.TransportKind()
-	if err != nil {
-		conn.Close()
-		return nil, r, fmt.Errorf("daemon: %w", err)
-	}
-	return transport.NewStreamConn(readerConn{br, conn}, kind, nil), r, nil
+	return readerConn{br, conn}, r, nil
 }
 
 // readerConn reads through the buffered reader that holds what followed the

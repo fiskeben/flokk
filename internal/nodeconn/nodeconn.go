@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"time"
 
@@ -222,26 +223,56 @@ type DaemonDial struct {
 // none answers. Serial auto-detection runs here, so the daemon gets an
 // explicit target.
 func (d DaemonDial) Dialer(f Flags, backlog bool, timeout time.Duration) (transport.Dialer, error) {
-	kind, addr, err := Choose(f, transport.DetectSerial)
+	h, err := d.hello(f, backlog, timeout)
 	if err != nil {
 		return nil, err
 	}
-	h := daemon.Hello{Version: d.Version, Target: daemon.Target{Kind: kind.String(), Addr: addr},
-		Timeout: daemon.Duration(timeout), Backlog: backlog}
 	return func(ctx context.Context) (transport.Conn, error) {
-		conn, r, err := daemon.Connect(ctx, d.Socket, h)
-		if errors.Is(err, daemon.ErrNotRunning) && d.Start != nil {
-			if err := d.Start(ctx, d.Socket); err != nil {
-				return nil, err
-			}
-			conn, r, err = daemon.Connect(ctx, d.Socket, h)
-		}
-		if err != nil {
-			return nil, err
-		}
-		if r.Version != d.Version && d.OnVersion != nil {
-			d.OnVersion(r.Version)
-		}
-		return conn, nil
+		conn, _, err := connect(ctx, d, h, daemon.Connect)
+		return conn, err
 	}, nil
+}
+
+// RawDialer is Dialer for clients that relay the node's framed stream as
+// bytes (see daemon.ConnectRaw).
+func (d DaemonDial) RawDialer(f Flags, backlog bool, timeout time.Duration) (func(context.Context) (net.Conn, error), error) {
+	h, err := d.hello(f, backlog, timeout)
+	if err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context) (net.Conn, error) {
+		conn, _, err := connect(ctx, d, h, daemon.ConnectRaw)
+		return conn, err
+	}, nil
+}
+
+// hello is the connect request for the node f selects.
+func (d DaemonDial) hello(f Flags, backlog bool, timeout time.Duration) (daemon.Hello, error) {
+	kind, addr, err := Choose(f, transport.DetectSerial)
+	if err != nil {
+		return daemon.Hello{}, err
+	}
+	return daemon.Hello{Version: d.Version, Target: daemon.Target{Kind: kind.String(), Addr: addr},
+		Timeout: daemon.Duration(timeout), Backlog: backlog}, nil
+}
+
+// connect sends h with connectFn, starting the daemon if none answers, and
+// reports a daemon of another version.
+func connect[C any](ctx context.Context, d DaemonDial, h daemon.Hello,
+	connectFn func(context.Context, string, daemon.Hello) (C, daemon.Reply, error)) (C, daemon.Reply, error) {
+	conn, r, err := connectFn(ctx, d.Socket, h)
+	if errors.Is(err, daemon.ErrNotRunning) && d.Start != nil {
+		if err := d.Start(ctx, d.Socket); err != nil {
+			var zero C
+			return zero, daemon.Reply{}, err
+		}
+		conn, r, err = connectFn(ctx, d.Socket, h)
+	}
+	if err != nil {
+		return conn, r, err
+	}
+	if r.Version != d.Version && d.OnVersion != nil {
+		d.OnVersion(r.Version)
+	}
+	return conn, r, nil
 }
