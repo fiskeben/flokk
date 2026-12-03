@@ -27,7 +27,7 @@ func Choose(f Flags, detect func() ([]transport.SerialCandidate, error)) (transp
 	case f.Port != "":
 		return transport.KindSerial, f.Port, nil
 	case f.Host != "":
-		return transport.KindTCP, f.Host, nil
+		return transport.KindTCP, transport.TCPAddr(f.Host), nil
 	case f.BLE != "":
 		return transport.KindBLE, f.BLE, nil
 	}

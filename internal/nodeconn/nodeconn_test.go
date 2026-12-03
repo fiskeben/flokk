@@ -26,7 +26,7 @@ func TestChoose(t *testing.T) {
 	if k, p, err := Choose(Flags{}, one); err != nil || k != transport.KindSerial || p != "/dev/cu.a" {
 		t.Fatal(k, p, err)
 	}
-	if k, p, _ := Choose(Flags{Host: "10.0.0.2"}, none); k != transport.KindTCP || p != "10.0.0.2" {
+	if k, p, _ := Choose(Flags{Host: "10.0.0.2"}, none); k != transport.KindTCP || p != "10.0.0.2:4403" {
 		t.Fatal(k, p)
 	}
 	if _, _, err := Choose(Flags{}, none); err == nil || !strings.Contains(err.Error(), "no Meshtastic device found") {
@@ -34,6 +34,18 @@ func TestChoose(t *testing.T) {
 	}
 	if _, _, err := Choose(Flags{}, two); err == nil || !strings.Contains(err.Error(), "/dev/cu.b") {
 		t.Fatal(err)
+	}
+}
+
+func TestChooseNormalizesTCP(t *testing.T) {
+	none := func() ([]transport.SerialCandidate, error) { return nil, nil }
+	for in, want := range map[string]string{
+		"h": "h:4403", "h:4403": "h:4403", "h:1234": "h:1234",
+		"fe80::1": "[fe80::1]:4403", "[fe80::1]": "[fe80::1]:4403", "[fe80::1]:99": "[fe80::1]:99",
+	} {
+		if _, got, err := Choose(Flags{Host: in}, none); err != nil || got != want {
+			t.Errorf("Choose(%q) = %q, %v; want %q", in, got, err, want)
+		}
 	}
 }
 
