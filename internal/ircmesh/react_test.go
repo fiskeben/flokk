@@ -7,7 +7,7 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"flokk/internal/device"
+	"flokk/internal/ircmesh/mesh"
 )
 
 // isReaction reports whether p is a Meshtastic reaction with emoji to the
@@ -33,7 +33,7 @@ func TestReactToChannelMessage(t *testing.T) {
 	c.expect(reactLine("👍", id, `;msgid=\S+ :Ricco!ab2c9b0a@mesh TAGMSG #Ryfylke$`))
 	plain.expect(`^:Ricco!ab2c9b0a@mesh PRIVMSG #Ryfylke :\x01ACTION reacted 👍 to "hello"\x01$`)
 	got := texts(t, h.d, 1)[0]
-	if !isReaction(got, "👍", p.GetId()) || got.GetTo() != device.Broadcast || got.GetChannel() != 4 {
+	if !isReaction(got, "👍", p.GetId()) || got.GetTo() != mesh.Broadcast || got.GetChannel() != 4 {
 		t.Fatalf("sent %v", got)
 	}
 }

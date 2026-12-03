@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"flokk/internal/irc"
+	"flokk/internal/ircmesh/irc"
 )
 
 const (

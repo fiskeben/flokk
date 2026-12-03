@@ -7,8 +7,8 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"flokk/internal/device"
 	"flokk/internal/fakedevice"
+	"flokk/internal/ircmesh/mesh"
 )
 
 // texts waits until the node has received n text packets and returns them.
@@ -41,7 +41,7 @@ func TestChannelSend(t *testing.T) {
 	c.register("foo")
 	c.send("PRIVMSG #Ryfylke :hei")
 	p := texts(t, h.d, 1)[0]
-	if p.GetChannel() != 4 || p.GetTo() != device.Broadcast || payload(p) != "hei" || !p.GetWantAck() {
+	if p.GetChannel() != 4 || p.GetTo() != mesh.Broadcast || payload(p) != "hei" || !p.GetWantAck() {
 		t.Fatal(p)
 	}
 }

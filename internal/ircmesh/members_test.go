@@ -10,7 +10,7 @@ import (
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 	"google.golang.org/protobuf/proto"
 
-	"flokk/internal/device"
+	"flokk/internal/ircmesh/mesh"
 )
 
 func pkt(from, to, ch uint32, rx bool) *pb.MeshPacket {
@@ -24,7 +24,7 @@ func pkt(from, to, ch uint32, rx bool) *pb.MeshPacket {
 
 func TestCountsPacketsDecodedWithAChannelKey(t *testing.T) {
 	good := map[string]*pb.MeshPacket{
-		"broadcast":       pkt(7, device.Broadcast, 4, true),
+		"broadcast":       pkt(7, mesh.Broadcast, 4, true),
 		"direct to self":  pkt(7, selfNum, 2, true),
 		"direct to other": pkt(7, 9, 3, true),
 	}
@@ -33,15 +33,15 @@ func TestCountsPacketsDecodedWithAChannelKey(t *testing.T) {
 			t.Errorf("%s: %d %v", name, ch, ok)
 		}
 	}
-	encrypted := &pb.MeshPacket{From: 7, To: device.Broadcast, Channel: 0x8b, RxTime: proto.Uint32(1),
+	encrypted := &pb.MeshPacket{From: 7, To: mesh.Broadcast, Channel: 0x8b, RxTime: proto.Uint32(1),
 		PayloadVariant: &pb.MeshPacket_Encrypted{Encrypted: []byte{1, 2}}}
 	pki := pkt(7, selfNum, 0, true)
 	pki.PkiEncrypted = true
 	bad := map[string]*pb.MeshPacket{
 		"encrypted": encrypted,
 		"pki":       pki,
-		"from self": pkt(selfNum, device.Broadcast, 0, true),
-		"index 8+":  pkt(7, device.Broadcast, 8, true),
+		"from self": pkt(selfNum, mesh.Broadcast, 0, true),
+		"index 8+":  pkt(7, mesh.Broadcast, 8, true),
 	}
 	for name, p := range bad {
 		if _, ok := counts(p, selfNum); ok {
@@ -51,7 +51,7 @@ func TestCountsPacketsDecodedWithAChannelKey(t *testing.T) {
 }
 
 func TestCountsWithoutRxTime(t *testing.T) {
-	if ch, ok := counts(pkt(7, device.Broadcast, 2, false), selfNum); !ok || ch != 2 {
+	if ch, ok := counts(pkt(7, mesh.Broadcast, 2, false), selfNum); !ok || ch != 2 {
 		t.Fatal("a node without a clock never counts", ch, ok)
 	}
 }

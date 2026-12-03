@@ -7,8 +7,8 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"flokk/internal/device"
-	"flokk/internal/irc"
+	"flokk/internal/ircmesh/irc"
+	"flokk/internal/ircmesh/mesh"
 )
 
 // LogLevel is how much a Server writes to Config.Log.
@@ -64,7 +64,7 @@ func logLine(line string, m irc.Message) string {
 
 // nodeID is num as the apps write it.
 func nodeID(num uint32) string {
-	if num == device.Broadcast {
+	if num == mesh.Broadcast {
 		return "^all"
 	}
 	return fmt.Sprintf("!%08x", num)

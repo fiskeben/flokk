@@ -9,8 +9,8 @@ import (
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 	"google.golang.org/protobuf/proto"
 
-	"flokk/internal/device"
-	"flokk/internal/irc"
+	"flokk/internal/ircmesh/irc"
+	"flokk/internal/ircmesh/mesh"
 )
 
 // serverTimeFormat is the IRCv3 server-time tag format.
@@ -54,7 +54,7 @@ func (s *Server) text(p *pb.MeshPacket) {
 	ch := int(p.GetChannel())
 	var key histKey
 	switch {
-	case to == device.Broadcast:
+	case to == mesh.Broadcast:
 		if _, ok := s.names[ch]; !ok {
 			return
 		}

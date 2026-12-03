@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"flokk/internal/irc"
+	"flokk/internal/ircmesh/irc"
 )
 
 func init() {

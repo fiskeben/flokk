@@ -8,7 +8,7 @@ import (
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 	"google.golang.org/protobuf/proto"
 
-	"flokk/internal/device"
+	"flokk/internal/ircmesh/mesh"
 )
 
 // metrics are device metrics as a WisMesh Tag reports them.
@@ -21,7 +21,7 @@ func metrics() *pb.DeviceMetrics {
 // to the API client.
 func telemetryPacket(from uint32, t *pb.Telemetry) *pb.MeshPacket {
 	b, _ := proto.Marshal(t)
-	return &pb.MeshPacket{From: from, To: device.Broadcast, Id: device.NewPacketID(),
+	return &pb.MeshPacket{From: from, To: mesh.Broadcast, Id: newPacketID(),
 		PayloadVariant: &pb.MeshPacket_Decoded{Decoded: &pb.Data{Portnum: pb.PortNum_TELEMETRY_APP, Payload: b}}}
 }
 

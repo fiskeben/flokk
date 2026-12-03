@@ -17,6 +17,8 @@ import (
 
 	"flokk/internal/device"
 	"flokk/internal/fakedevice"
+	"flokk/internal/ircmesh/flokkmesh"
+	"flokk/internal/ircmesh/mesh"
 )
 
 const (
@@ -55,17 +57,18 @@ type harness struct {
 	once sync.Once
 }
 
+// openFake opens d through flokkmesh with opts, redialling quickly.
+func openFake(d *fakedevice.Device, opts device.Options) mesh.Open {
+	opts.ReconnectDelay = 10 * time.Millisecond
+	return func(ctx context.Context, ev mesh.Events) (mesh.Mesh, error) {
+		return flokkmesh.Open(ctx, d.Dialer(), opts, ev)
+	}
+}
+
 func testConfig(d *fakedevice.Device, dir string) Config {
 	return Config{
-		Version: "test",
-		Open: func(ctx context.Context, opts device.Options) (Mesh, error) {
-			opts.ReconnectDelay = 10 * time.Millisecond
-			c, err := device.Open(ctx, d.Dialer(), opts)
-			if err != nil {
-				return nil, err
-			}
-			return c, nil
-		},
+		Version:      "test",
+		Open:         openFake(d, device.Options{}),
 		StateDir:     dir,
 		SendInterval: 20 * time.Millisecond,
 		AckTimeout:   300 * time.Millisecond,
@@ -233,6 +236,6 @@ func (c *ircClient) register(nick string) {
 
 // rx is a text packet received over the radio on channel ch.
 func rx(from uint32, ch uint32, text string) *pb.MeshPacket {
-	return &pb.MeshPacket{From: from, To: device.Broadcast, Channel: ch, Id: device.NewPacketID(), RxTime: proto.Uint32(uint32(time.Now().Unix())),
+	return &pb.MeshPacket{From: from, To: mesh.Broadcast, Channel: ch, Id: newPacketID(), RxTime: proto.Uint32(uint32(time.Now().Unix())),
 		PayloadVariant: &pb.MeshPacket_Decoded{Decoded: &pb.Data{Portnum: pb.PortNum_TEXT_MESSAGE_APP, Payload: []byte(text)}}}
 }

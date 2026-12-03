@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"flokk/internal/device"
-	"flokk/internal/irc"
+	"flokk/internal/ircmesh/irc"
+	"flokk/internal/ircmesh/mesh"
 )
 
 // Favourite nodes (is_favorite in the node DB) are voiced (+v) in every
@@ -174,12 +174,8 @@ func (s *Server) channelMode(c *client, i int, modes string, args []string) {
 			c.queue(s.numeric(c, "401", v.nick, "No such nick/channel"))
 			continue
 		}
-		op := device.Unfavorite
-		if v.add {
-			op = device.Favorite
-		}
 		if v.add != s.favorites[num] {
-			s.editFavorite(c, op, num)
+			s.editFavorite(c, v.add, num)
 		}
 	}
 }
@@ -209,7 +205,7 @@ func (s *Server) cmdInvite(c *client, m irc.Message) {
 	case s.favorites[num]:
 		c.queue(s.numeric(c, "443", s.dir.nick(num), favName, "is already a favourite"))
 	default:
-		s.editFavorite(c, device.Favorite, num)
+		s.editFavorite(c, true, num)
 	}
 }
 
@@ -238,30 +234,38 @@ func (s *Server) cmdKick(c *client, m irc.Message) {
 		case !s.favorites[num]:
 			c.queue(s.numeric(c, "441", s.dir.nick(num), favName, "isn't a favourite"))
 		default:
-			s.editFavorite(c, device.Unfavorite, num)
+			s.editFavorite(c, false, num)
 		}
 	}
 }
 
 // nodeEdit is a favourite change on its way to the node.
 type nodeEdit struct {
-	c   *client // who asked, told if it fails
-	op  device.NodeOp
-	num uint32
+	c        *client // who asked, told if it fails
+	favorite bool    // make num a favourite, or stop it being one
+	num      uint32
+}
+
+// op names e for the debug log.
+func (e nodeEdit) op() string {
+	if e.favorite {
+		return "favorite"
+	}
+	return "unfavorite"
 }
 
 // describe says what e does, for notices.
 func (e nodeEdit) describe(nick string) string {
-	if e.op == device.Favorite {
+	if e.favorite {
 		return "make " + nick + " a favourite"
 	}
 	return "remove " + nick + " from the favourites"
 }
 
-// editFavorite queues op (Favorite or Unfavorite) on num for the node. The
-// caller holds s.mu.
-func (s *Server) editFavorite(c *client, op device.NodeOp, num uint32) {
-	e := nodeEdit{c: c, op: op, num: num}
+// editFavorite queues making num a favourite on the node, or stopping it
+// being one. The caller holds s.mu.
+func (s *Server) editFavorite(c *client, favorite bool, num uint32) {
+	e := nodeEdit{c: c, favorite: favorite, num: num}
 	fail := func(why string) {
 		c.queue(s.notice(s.selfNick(), fmt.Sprintf("can't %s: %s", e.describe(s.dir.nick(num)), why)))
 	}
@@ -282,7 +286,7 @@ func (s *Server) editFavorite(c *client, op device.NodeOp, num uint32) {
 
 // editor makes the favourite changes on q one at a time, until ctx ends.
 // The admin call goes to the node, so s.mu isn't held during it.
-func (s *Server) editor(ctx context.Context, m Mesh, q <-chan nodeEdit) {
+func (s *Server) editor(ctx context.Context, m mesh.Mesh, q <-chan nodeEdit) {
 	for {
 		var e nodeEdit
 		select {
@@ -290,9 +294,9 @@ func (s *Server) editor(ctx context.Context, m Mesh, q <-chan nodeEdit) {
 			return
 		case e = <-q:
 		}
-		s.debugf("node <- %s %s", e.op, nodeID(e.num))
+		s.debugf("node <- %s %s", e.op(), nodeID(e.num))
 		ectx, cancel := context.WithTimeout(ctx, editTimeout)
-		err := m.EditNodeDB(ectx, e.op, e.num)
+		err := m.SetFavorite(ectx, e.num, e.favorite)
 		cancel()
 		if ctx.Err() != nil {
 			s.mu.Lock()

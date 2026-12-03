@@ -10,8 +10,8 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"flokk/internal/device"
-	"flokk/internal/irc"
+	"flokk/internal/ircmesh/irc"
+	"flokk/internal/ircmesh/mesh"
 )
 
 const (
@@ -21,16 +21,16 @@ const (
 	reopenMax     = time.Minute
 )
 
-// meshOptions are the device options the server opens the node with: its
+// meshEvents are the link callbacks the server opens the node with: its
 // reconnects show as link notices, and a reboot re-reads the node's state.
-func (s *Server) meshOptions() device.Options {
-	return device.Options{
-		OnReconnect: func(cause error, _ time.Duration) {
+func (s *Server) meshEvents() mesh.Events {
+	return mesh.Events{
+		Down: func(cause error) {
 			s.mu.Lock()
 			s.linkDown(cause)
 			s.mu.Unlock()
 		},
-		OnReconnected: func() {
+		Up: func() {
 			s.mu.Lock()
 			m := s.mesh
 			s.mu.Unlock()
@@ -43,11 +43,7 @@ func (s *Server) meshOptions() device.Options {
 			s.linkUp()
 			s.mu.Unlock()
 		},
-		OnMessage: func(fr *pb.FromRadio) {
-			if fr.GetRebooted() {
-				s.requestRefresh()
-			}
-		},
+		Rebooted: s.requestRefresh,
 	}
 }
 
@@ -84,7 +80,7 @@ func (s *Server) linkUp() {
 // superviseMesh runs the node connection m until ctx ends: it relays
 // packets and sends messages, and when the connection fails for good it
 // reopens it with backoff.
-func (s *Server) superviseMesh(ctx context.Context, m Mesh) {
+func (s *Server) superviseMesh(ctx context.Context, m mesh.Mesh) {
 	for {
 		mctx, cancel := context.WithCancel(ctx)
 		q := make(chan sendJob, sendQueueLen)
@@ -145,7 +141,7 @@ func (s *Server) superviseMesh(ctx context.Context, m Mesh) {
 
 // reopen opens the node connection again, waiting longer after each
 // failure, until it succeeds or ctx ends (nil).
-func (s *Server) reopen(ctx context.Context) Mesh {
+func (s *Server) reopen(ctx context.Context) mesh.Mesh {
 	delay := reopenFirst
 	for {
 		select {
@@ -153,7 +149,7 @@ func (s *Server) reopen(ctx context.Context) Mesh {
 			return nil
 		case <-time.After(delay):
 		}
-		m, err := s.cfg.Open(ctx, s.meshOptions())
+		m, err := s.cfg.Open(ctx, s.meshEvents())
 		if err == nil {
 			return m
 		}
@@ -176,7 +172,7 @@ func (s *Server) dropQueued(q chan sendJob) {
 }
 
 // refresher re-reads the node's state every refreshEvery and on request.
-func (s *Server) refresher(ctx context.Context, m Mesh) {
+func (s *Server) refresher(ctx context.Context, m mesh.Mesh) {
 	t := time.NewTicker(refreshEvery)
 	defer t.Stop()
 	for {
@@ -218,7 +214,7 @@ func (s *Server) ager(ctx context.Context) {
 // changed: renamed nodes, channels removed, added or renamed, and
 // favourites. by is the mask of whoever changed the favourites, or "" when
 // they changed on the node. The caller holds s.mu.
-func (s *Server) syncState(st *device.State, by string) {
+func (s *Server) syncState(st *mesh.NodeState, by string) {
 	old, oldFav, oldDB := maps.Clone(s.names), s.favorites, s.dbNodes
 	s.nickChanges(s.applyState(st))
 	selfMask := s.dir.mask(s.self)

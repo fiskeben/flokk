@@ -24,6 +24,8 @@ import (
 	"flokk/internal/device"
 	"flokk/internal/devices"
 	"flokk/internal/ircmesh"
+	"flokk/internal/ircmesh/flokkmesh"
+	"flokk/internal/ircmesh/mesh"
 	"flokk/internal/nodeconn"
 	"flokk/internal/transport"
 )
@@ -182,17 +184,16 @@ func run(ctx context.Context, args []string, d deps) error {
 		},
 	}
 	timeout := nodeconn.HandshakeTimeout(nodeconn.KindOf(r.Flags))
-	open := func(ctx context.Context, opts device.Options) (ircmesh.Mesh, error) {
+	open := func(ctx context.Context, ev mesh.Events) (mesh.Mesh, error) {
 		dial, err := dd.Dialer(r.Flags, true, timeout)
 		if err != nil {
 			return nil, r.Wrap(err)
 		}
-		opts.HandshakeTimeout = timeout
-		c, err := device.Open(ctx, dial, opts)
+		m, err := flokkmesh.Open(ctx, dial, device.Options{HandshakeTimeout: timeout}, ev)
 		if err != nil {
 			return nil, r.Wrap(err)
 		}
-		return c, nil
+		return m, nil
 	}
 
 	var ln net.Listener

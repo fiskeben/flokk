@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"flokk/internal/device"
-	"flokk/internal/irc"
+	"flokk/internal/ircmesh/irc"
+	"flokk/internal/ircmesh/mesh"
 )
 
 // TRACE <nick> runs a Meshtastic traceroute to the node, as flokk
@@ -91,11 +91,11 @@ func (s *Server) cmdTrace(c *client, m irc.Message) {
 // hopsText is a traced route as "Ricco → 9b0a (6.25 dB) → AS02 (-3.5 dB)":
 // each hop's nick, or its node ID when the server doesn't know it, with the
 // SNR it heard the previous hop at. The caller holds s.mu.
-func (s *Server) hopsText(hops []device.Hop) string {
+func (s *Server) hopsText(hops []mesh.Hop) string {
 	parts := make([]string, len(hops))
 	for i, h := range hops {
 		switch {
-		case h.Num == device.Broadcast:
+		case h.Num == mesh.Broadcast:
 			parts[i] = "?" // a hop that didn't add itself to the route
 		case s.dir.known(h.Num):
 			parts[i] = s.dir.nick(h.Num)

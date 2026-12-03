@@ -14,31 +14,19 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"flokk/internal/device"
-	"flokk/internal/irc"
+	"flokk/internal/ircmesh/irc"
+	"flokk/internal/ircmesh/mesh"
 )
 
 // serverName is the server's name in prefixes and numerics.
 const serverName = "ircmesh"
 
-// Mesh is the node connection the server uses; *device.Client is one.
-type Mesh interface {
-	State() *device.State
-	Listen(ctx context.Context, fn func(*pb.FromRadio) error) error
-	SendTextID(ctx context.Context, id uint32, text string, to, channel uint32, waitAck bool) error
-	SendReactionID(ctx context.Context, id uint32, emoji string, replyTo, to, channel uint32, waitAck bool) error
-	Refresh(ctx context.Context) error
-	EditNodeDB(ctx context.Context, op device.NodeOp, num uint32) error
-	Traceroute(ctx context.Context, to uint32, hopLimit uint32) (*device.Route, error)
-	Close() error
-}
-
 // Config configures a Server. Zero durations take the defaults noted.
 type Config struct {
 	Version string
-	// Open connects to the node with opts, which carry the server's
-	// reconnect and message callbacks.
-	Open     func(ctx context.Context, opts device.Options) (Mesh, error)
+	// Open connects to the node; the server passes the callbacks for the
+	// link's changes. flokkmesh.Open makes one with flokk's device client.
+	Open     mesh.Open
 	Password string        // the PASS clients must send; empty: none
 	Active   time.Duration // default 6h: how long a node stays in a channel unheard
 	StateDir string        // where memberships are saved; empty: not saved
@@ -95,7 +83,7 @@ type Server struct {
 	logMu   sync.Mutex // serialises writes to cfg.Log
 
 	mu        sync.Mutex
-	mesh      Mesh
+	mesh      mesh.Mesh
 	self      uint32
 	firmware  string
 	dir       *directory
@@ -144,7 +132,7 @@ func (s *Server) Run(ctx context.Context, ln net.Listener) error {
 	s.started = s.cfg.Now()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	m, err := s.cfg.Open(ctx, s.meshOptions())
+	m, err := s.cfg.Open(ctx, s.meshEvents())
 	if err != nil {
 		ln.Close()
 		return err
@@ -202,10 +190,10 @@ func (s *Server) Run(ctx context.Context, ln net.Listener) error {
 
 // applyState takes the node's identity, names, channels and the nodes it
 // knows from st, and returns the nicks that changed. The caller holds s.mu.
-func (s *Server) applyState(st *device.State) []nickChange {
+func (s *Server) applyState(st *mesh.NodeState) []nickChange {
 	first := s.dir == nil
 	if first {
-		s.self = st.MyInfo.GetMyNodeNum()
+		s.self = st.Num
 		s.dir = newDirectory(s.self, s.cfg.LongNicks)
 		s.members = newMembership(s.cfg.Active)
 		if s.cfg.StateDir != "" {
@@ -215,7 +203,7 @@ func (s *Server) applyState(st *device.State) []nickChange {
 			}
 		}
 	}
-	s.firmware = st.Metadata.GetFirmwareVersion()
+	s.firmware = st.Firmware
 	if m := st.Self().GetDeviceMetrics(); m != nil && s.metrics == nil {
 		// the node DB's copy, until the node sends its own
 		s.metrics, s.metricsAt = m, s.cfg.Now()
@@ -239,7 +227,7 @@ func (s *Server) applyState(st *device.State) []nickChange {
 		}
 	}
 	s.chans = st.Channels
-	s.lora = st.Config.GetLora()
+	s.lora = st.LoRa
 	s.names = channelNames(s.chans, s.lora)
 	if first {
 		s.members.seed(st.Nodes, s.self, s.cfg.Now())

@@ -6,8 +6,7 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"flokk/internal/device"
-	"flokk/internal/irc"
+	"flokk/internal/ircmesh/irc"
 )
 
 // An IRC client reacts to a message with TAGMSG <target>, tagged
@@ -78,7 +77,7 @@ func (s *Server) cmdTagmsg(c *client, m irc.Message) {
 	if !s.canQueue(c, job) {
 		return
 	}
-	id := device.NewPacketID()
+	id := newPacketID()
 	lines, _ := renderText(&pb.Data{Payload: []byte(emoji), ReplyId: packet, Emoji: 1}, s.recent, s.dir)
 	s.recent.add(id, emoji)
 	e := s.history.addEntry(histEntry{Key: job.key(), From: s.self, Packet: id,

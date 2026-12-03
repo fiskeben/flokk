@@ -2,6 +2,8 @@ package ircmesh
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"strings"
@@ -9,8 +11,8 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"flokk/internal/device"
-	"flokk/internal/irc"
+	"flokk/internal/ircmesh/irc"
+	"flokk/internal/ircmesh/mesh"
 )
 
 func init() {
@@ -18,9 +20,21 @@ func init() {
 	commands["NOTICE"] = func(*Server, *client, irc.Message) {} // never sent to the mesh
 }
 
+// newPacketID is a random, non-zero packet id for a message ircmesh sends,
+// chosen up front so replies and reactions to it can be recognised.
+func newPacketID() uint32 {
+	var b [4]byte
+	for {
+		rand.Read(b[:])
+		if id := binary.BigEndian.Uint32(b[:]); id != 0 {
+			return id
+		}
+	}
+}
+
 // sendJob is one IRC message on its way to the mesh.
 type sendJob struct {
-	to      uint32 // device.Broadcast for a channel
+	to      uint32 // mesh.Broadcast for a channel
 	channel int
 	target  string // the IRC target, for notices
 	parts   []string
@@ -93,7 +107,7 @@ func (s *Server) cmdPrivmsg(c *client, m irc.Message) {
 	job.parts = parts
 	s.verbosef("%s: message to %s, %d %s", c.addr, job.target, len(parts), plural(len(parts), "part", "parts"))
 	for _, p := range parts {
-		id := device.NewPacketID()
+		id := newPacketID()
 		s.recent.add(id, p)
 		e := s.history.addEntry(histEntry{Key: job.key(), From: s.self, Packet: id, Text: p}, s.cfg.Now())
 		job.ids, job.msgids = append(job.ids, id), append(job.msgids, e.ID)
@@ -117,7 +131,7 @@ func (s *Server) sendTarget(c *client, target, what string) (sendJob, bool) {
 		c.queue(s.numeric(c, "404", allName, "Cannot send to channel (it lists the nodes in the node DB)"))
 		return sendJob{}, false
 	}
-	job := sendJob{to: device.Broadcast}
+	job := sendJob{to: mesh.Broadcast}
 	if strings.HasPrefix(target, "#") {
 		i, ok := s.channelIndex(target)
 		if !ok {
@@ -157,7 +171,7 @@ func (s *Server) canQueue(c *client, job sendJob) bool {
 
 // key is the history key of the job's messages.
 func (j sendJob) key() histKey {
-	if j.to != device.Broadcast {
+	if j.to != mesh.Broadcast {
 		return histKey{Channel: -1, Peer: j.to}
 	}
 	return histKey{Channel: j.channel}
@@ -170,7 +184,7 @@ func closing(ctx context.Context) bool { return errors.Is(ctx.Err(), context.Can
 // sender sends queued messages to m one packet at a time, at least
 // SendInterval apart, until ctx ends or q is closed. Each message waits for
 // its ack in the background.
-func (s *Server) sender(ctx context.Context, m Mesh, q <-chan sendJob) {
+func (s *Server) sender(ctx context.Context, m mesh.Mesh, q <-chan sendJob) {
 	var last time.Time
 	for {
 		var job sendJob
@@ -224,11 +238,11 @@ func (s *Server) sender(ctx context.Context, m Mesh, q <-chan sendJob) {
 				defer cancel()
 				send := func(to, channel uint32) error {
 					if job.replyID != 0 {
-						return m.SendReactionID(ctx, id, part, job.replyID, to, channel, true)
+						return m.SendReaction(ctx, id, part, job.replyID, to, channel)
 					}
-					return m.SendTextID(ctx, id, part, to, channel, true)
+					return m.SendText(ctx, id, part, to, channel)
 				}
-				if job.to != device.Broadcast {
+				if job.to != mesh.Broadcast {
 					err := send(job.to, 0)
 					if err != nil && (errors.Is(err, context.Canceled) || closing(ctx)) {
 						return
@@ -247,19 +261,19 @@ func (s *Server) sender(ctx context.Context, m Mesh, q <-chan sendJob) {
 				}
 				// A channel message is marked once the node hears a neighbour
 				// relay it (the firmware's implicit ack): it reached the mesh.
-				err := send(device.Broadcast, uint32(job.channel))
+				err := send(mesh.Broadcast, uint32(job.channel))
 				if err != nil && (errors.Is(err, context.Canceled) || closing(ctx)) {
 					return
 				}
 				s.mu.Lock()
 				defer s.mu.Unlock()
-				var reply *device.RoutingReplyError
+				var reply *mesh.RoutingError
 				isReply := errors.As(err, &reply)
 				switch {
 				case err == nil:
 					s.verbosef("%s to %s (id %08x): relayed by a neighbour (implicit ack)", what, job.target, id)
 					mark(markDelivered, s.self)
-				case errors.Is(err, device.ErrNoAck), isReply && reply.Reason == pb.Routing_MAX_RETRANSMIT:
+				case errors.Is(err, mesh.ErrNoAck), isReply && reply.Reason == pb.Routing_MAX_RETRANSMIT:
 					// The packet went out; no neighbour was heard relaying
 					// it. That is not a failure: neighbours may still have
 					// received it without relaying (client_mute, for one).

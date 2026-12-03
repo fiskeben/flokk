@@ -1,7 +1,6 @@
 package ircmesh
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -49,11 +48,7 @@ func TestMembersKeptWhileDown(t *testing.T) {
 func TestReopenAfterListenGivesUp(t *testing.T) {
 	d := newFake()
 	h := newHarness(t, d, func(c *Config) {
-		open := c.Open
-		c.Open = func(ctx context.Context, opts device.Options) (Mesh, error) {
-			opts.ReconnectTimeout = 100 * time.Millisecond
-			return open(ctx, opts)
-		}
+		c.Open = openFake(d, device.Options{ReconnectTimeout: 100 * time.Millisecond})
 	})
 	c := h.dial(t)
 	c.register("foo")

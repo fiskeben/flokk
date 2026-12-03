@@ -5,7 +5,7 @@ import (
 
 	pb "buf.build/gen/go/meshtastic/protobufs/protocolbuffers/go/meshtastic"
 
-	"flokk/internal/irc"
+	"flokk/internal/ircmesh/irc"
 )
 
 // nickChange is a node whose nick changed; Old is empty for a new node.

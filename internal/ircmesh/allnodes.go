@@ -5,8 +5,8 @@ import (
 	"maps"
 	"slices"
 
-	"flokk/internal/device"
-	"flokk/internal/irc"
+	"flokk/internal/ircmesh/irc"
+	"flokk/internal/ircmesh/mesh"
 )
 
 // &AllNodes is a channel that exists only in ircmesh. Its members are every
@@ -79,7 +79,7 @@ func (s *Server) leave(num uint32, ch int, reason, quit string, done map[*client
 // addDBNode records that the node DB has gained num, which the node was
 // heard from, and tells the clients. The caller holds s.mu.
 func (s *Server) addDBNode(num uint32) {
-	if num == s.self || num == 0 || num == device.Broadcast || s.dbNodes[num] || s.ignored[num] {
+	if num == s.self || num == 0 || num == mesh.Broadcast || s.dbNodes[num] || s.ignored[num] {
 		return
 	}
 	s.dbNodes[num] = true
