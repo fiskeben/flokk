@@ -399,3 +399,30 @@ func TestEchoesSkipTheBacklog(t *testing.T) {
 		t.Fatalf("backlog had %v", p)
 	}
 }
+
+// An older client that sends a TCP host without the port must share the
+// link with one that sends host:4403, or the two connections would keep
+// knocking each other off the node.
+func TestTCPTargetsShareOneLink(t *testing.T) {
+	d := fakedevice.New()
+	h := start(t, d, 0)
+	for _, addr := range []string{"fake", "fake:4403"} {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		c, err := device.Open(ctx, func(ctx context.Context) (transport.Conn, error) {
+			conn, _, err := daemon.Connect(ctx, h.sock, daemon.Hello{Version: "test", Target: daemon.Target{Kind: "tcp", Addr: addr}})
+			return conn, err
+		}, device.Options{})
+		cancel()
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { c.Close() })
+	}
+	r, err := daemon.Request(context.Background(), h.sock, daemon.Hello{Op: daemon.OpStatus})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ls := r.Status.Links; len(ls) != 1 || ls[0].Target.Addr != "fake:4403" || ls[0].Clients != 2 || d.Dials() != 1 {
+		t.Fatalf("%+v, %d dials", ls, d.Dials())
+	}
+}

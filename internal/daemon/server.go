@@ -222,9 +222,13 @@ func (s *Server) handle(ctx context.Context, conn net.Conn) {
 // connect attaches conn to the node connection for h.Target, opening it
 // first if needed, and relays until either side closes.
 func (s *Server) connect(ctx context.Context, conn net.Conn, br *bufio.Reader, h Hello) {
-	if _, err := h.Target.TransportKind(); err != nil || h.Target.Addr == "" {
+	want, err := h.Target.TransportKind()
+	if err != nil || h.Target.Addr == "" {
 		s.reply(conn, Reply{Error: fmt.Sprintf("bad target %q", h.Target)})
 		return
+	}
+	if want == transport.KindTCP { // clients older than nodeconn.Choose's normalization
+		h.Target.Addr = transport.TCPAddr(h.Target.Addr)
 	}
 	// Notice the client hanging up while the node connection is opened. The
 	// peek leaves any byte it sees in br for the session.
@@ -243,7 +247,6 @@ func (s *Server) connect(ctx context.Context, conn net.Conn, br *bufio.Reader, h
 	}
 	var hb *hub
 	var kind transport.Kind
-	var err error
 	for {
 		hb = s.hub(h.Target, time.Duration(h.Timeout))
 		kind, err = hb.waitUp(wctx)
