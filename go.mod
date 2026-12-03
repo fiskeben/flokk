@@ -28,9 +28,9 @@ require (
 	github.com/tinygo-org/pio v0.3.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.2 // indirect
 	golang.org/x/exp v0.0.0-20260727155853-b88d891fe743 // indirect
-	golang.org/x/net v0.25.0 // indirect
-	golang.org/x/sys v0.43.0 // indirect
-	golang.org/x/term v0.23.0 // indirect
+	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/term v0.48.0 // indirect
 	rsc.io/qr v0.2.0 // indirect
 	tinygo.org/x/espradio v0.5.0 // indirect
 )
