@@ -30,6 +30,12 @@ func (a *app) daemonSocket() string {
 
 // daemonDialer connects through the daemon, starting it if none answers.
 func (a *app) daemonDialer(conn ConnFlags, backlog bool, timeout time.Duration) (transport.Dialer, error) {
+	return a.daemonDial().Dialer(conn, backlog, timeout)
+}
+
+// daemonDial reaches the daemon on Deps.DaemonSocket, starting it if none
+// answers and noting once when it runs another version.
+func (a *app) daemonDial() nodeconn.DaemonDial {
 	d := nodeconn.DaemonDial{
 		Socket:  a.DaemonSocket,
 		Version: version,
@@ -43,7 +49,7 @@ func (a *app) daemonDialer(conn ConnFlags, backlog bool, timeout time.Duration) 
 	if a.StartDaemon != nil {
 		d.Start = func(ctx context.Context, sock string) error { return a.startDaemon(ctx, sock, "daemon", "run") }
 	}
-	return d.Dialer(conn, backlog, timeout)
+	return d
 }
 
 // startDaemon starts a daemon on sock with args and waits until it answers.
