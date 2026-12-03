@@ -10,8 +10,9 @@ import (
 
 const defaultTCPPort = "4403"
 
-// tcpAddr adds the default port and IPv6 brackets where missing.
-func tcpAddr(addr string) string {
+// TCPAddr adds the default port and IPv6 brackets where missing, so one
+// node has one address form.
+func TCPAddr(addr string) string {
 	if strings.HasPrefix(addr, "[") {
 		if strings.HasSuffix(addr, "]") {
 			return addr + ":" + defaultTCPPort
@@ -29,7 +30,7 @@ func tcpAddr(addr string) string {
 
 // DialTCP connects to a node's TCP API (default port 4403).
 func DialTCP(ctx context.Context, addr string, log io.Writer) (Conn, error) {
-	full := tcpAddr(addr)
+	full := TCPAddr(addr)
 	var d net.Dialer
 	nc, err := d.DialContext(ctx, "tcp", full)
 	if err != nil {

@@ -335,15 +335,25 @@ func nodeLabel(st *device.State, num uint32) string {
 	return fmt.Sprintf("!%08x", num)
 }
 
+// Special want_config nonces that ask for half the handshake, as the
+// firmware's PhoneAPI.cpp handles them.
+const (
+	nonceOnlyConfig uint32 = 69420 // everything but the other nodes
+	nonceOnlyNodes  uint32 = 69421 // only the node infos
+)
+
 // handshakeMessages is what a node sends for want_config, built from st:
 // my_info, metadata, node infos (own first), config and module config
-// sections, channels, then config_complete_id.
+// sections, channels, then config_complete_id. nonceOnlyConfig leaves out
+// the other nodes' infos; nonceOnlyNodes sends only the node infos.
 func handshakeMessages(st *device.State, nonce uint32) []*pb.FromRadio {
 	var out []*pb.FromRadio
 	add := func(m *pb.FromRadio) { out = append(out, m) }
-	add(&pb.FromRadio{PayloadVariant: &pb.FromRadio_MyInfo{MyInfo: st.MyInfo}})
-	if st.Metadata != nil {
-		add(&pb.FromRadio{PayloadVariant: &pb.FromRadio_Metadata{Metadata: st.Metadata}})
+	if nonce != nonceOnlyNodes {
+		add(&pb.FromRadio{PayloadVariant: &pb.FromRadio_MyInfo{MyInfo: st.MyInfo}})
+		if st.Metadata != nil {
+			add(&pb.FromRadio{PayloadVariant: &pb.FromRadio_Metadata{Metadata: st.Metadata}})
+		}
 	}
 	self := st.MyInfo.GetMyNodeNum()
 	nums := make([]uint32, 0, len(st.Nodes))
@@ -364,7 +374,14 @@ func handshakeMessages(st *device.State, nonce uint32) []*pb.FromRadio {
 		return 1
 	})
 	for _, n := range nums {
+		if nonce == nonceOnlyConfig && n != self {
+			continue
+		}
 		add(&pb.FromRadio{PayloadVariant: &pb.FromRadio_NodeInfo{NodeInfo: st.Nodes[n]}})
+	}
+	if nonce == nonceOnlyNodes {
+		add(&pb.FromRadio{PayloadVariant: &pb.FromRadio_ConfigCompleteId{ConfigCompleteId: nonce}})
+		return out
 	}
 	for _, c := range configpath.ConfigSections(st.Config) {
 		add(&pb.FromRadio{PayloadVariant: &pb.FromRadio_Config{Config: c}})
@@ -498,8 +515,8 @@ func (s *session) handle(ctx context.Context, m *pb.ToRadio) bool {
 			}
 		}
 		return true
-	case *pb.ToRadio_Heartbeat, *pb.ToRadio_Disconnect:
-		return true // the hub keeps its own connection alive
+	case *pb.ToRadio_Disconnect:
+		return true // the node link is shared; the client ending its session is enough
 	case *pb.ToRadio_Packet:
 		if v.Packet.GetDecoded().GetPortnum() == pb.PortNum_ADMIN_APP && s.h.isLocal(v.Packet.GetTo()) {
 			s.h.markStale() // remote admin does not change the connected node

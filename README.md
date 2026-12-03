@@ -76,6 +76,22 @@ Commands connect to the node through a background daemon. The first command star
 - `--no-daemon`, or `FLOKK_NO_DAEMON=1`, connects directly as before. A serial port the daemon holds can't be opened directly at the same time; run `flokk daemon stop` first.
 - After upgrading flokk, commands note that the daemon runs the old version until you run `flokk daemon restart`.
 
+## The Meshtastic app (proxy)
+
+A node takes one client per link: a second TCP client knocks the first off, and Bluetooth allows only one connection. So opening the Meshtastic app on your phone either takes the node away from the daemon or can't connect at all. `flokk proxy` serves the node's TCP API from the daemon's link instead, so the app works alongside `flokk` commands and ircmesh:
+
+```sh
+flokk proxy                    # listens on :4403, for the current device
+flokk proxy --listen 100.64.0.5:4403 --device home
+```
+
+- In the app, connect over TCP and pick `flokk proxy - <node name>` from the list, not the node itself (picking the node directly takes its one connection from the daemon). The proxy advertises itself over Bonjour like a node does; `--no-mdns` turns that off.
+- Bonjour only reaches your local network. Over a VPN such as Tailscale, enter the computer's address and port 4403 in the app by hand.
+- Each app connection gets its own daemon session, and the proxy starts the daemon if none is running. Messages the daemon kept for `listen` stay there unless you pass `--backlog`.
+- Ctrl-C stops the proxy and disconnects the app.
+
+**Security:** anyone who can reach the proxy's address has full control of the node, admin settings included, just as with the node's own port 4403. The proxy only runs while you run it. Use `--listen` to bind one address (your Tailscale address, say) rather than every interface.
+
 ## IRC (ircmesh)
 
 `ircmesh` is a second program in the same install. It serves your node as an IRC server, so you can chat on the mesh from any IRC client (irssi, WeeChat, HexChat, …). Like a bouncer, it stays connected while no client is, and you can attach several clients at once.
@@ -163,6 +179,7 @@ Applied 1 change(s); verified.
 | `daemon stop` | Stop the daemon, closing its node connections |
 | `daemon restart [--idle-timeout d]` | Stop the daemon, then start it (e.g. after an upgrade) |
 | `daemon run [--idle-timeout d]` | Run the daemon in the foreground, logging to the terminal |
+| `proxy [--listen addr] [--backlog] [--no-mdns]` | Share the daemon's node link over TCP (default `:4403`) for the Meshtastic apps, advertised over Bonjour; see [above](#the-meshtastic-app-proxy) |
 | `version` | Print the version |
 
 Run `flokk <command> --help` for details.

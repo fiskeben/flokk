@@ -2,6 +2,7 @@ package nodeconn
 
 import (
 	"context"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,7 +27,7 @@ func TestChoose(t *testing.T) {
 	if k, p, err := Choose(Flags{}, one); err != nil || k != transport.KindSerial || p != "/dev/cu.a" {
 		t.Fatal(k, p, err)
 	}
-	if k, p, _ := Choose(Flags{Host: "10.0.0.2"}, none); k != transport.KindTCP || p != "10.0.0.2" {
+	if k, p, _ := Choose(Flags{Host: "10.0.0.2"}, none); k != transport.KindTCP || p != "10.0.0.2:4403" {
 		t.Fatal(k, p)
 	}
 	if _, _, err := Choose(Flags{}, none); err == nil || !strings.Contains(err.Error(), "no Meshtastic device found") {
@@ -34,6 +35,18 @@ func TestChoose(t *testing.T) {
 	}
 	if _, _, err := Choose(Flags{}, two); err == nil || !strings.Contains(err.Error(), "/dev/cu.b") {
 		t.Fatal(err)
+	}
+}
+
+func TestChooseNormalizesTCP(t *testing.T) {
+	none := func() ([]transport.SerialCandidate, error) { return nil, nil }
+	for in, want := range map[string]string{
+		"h": "h:4403", "h:4403": "h:4403", "h:1234": "h:1234",
+		"fe80::1": "[fe80::1]:4403", "[fe80::1]": "[fe80::1]:4403", "[fe80::1]:99": "[fe80::1]:99",
+	} {
+		if _, got, err := Choose(Flags{Host: in}, none); err != nil || got != want {
+			t.Errorf("Choose(%q) = %q, %v; want %q", in, got, err, want)
+		}
 	}
 }
 
@@ -152,5 +165,59 @@ func TestDaemonDialReportsVersion(t *testing.T) {
 	defer c.Close()
 	if got != "x" {
 		t.Fatalf("OnVersion(%q)", got)
+	}
+}
+
+// rawClient opens a client over a raw daemon connection from dial.
+func rawClient(t *testing.T, ctx context.Context, dial func(context.Context) (net.Conn, error)) *device.Client {
+	t.Helper()
+	c, err := device.Open(ctx, func(ctx context.Context) (transport.Conn, error) {
+		conn, err := dial(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return transport.NewStreamConn(conn, transport.KindTCP, nil), nil
+	}, device.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.Close() })
+	return c
+}
+
+func TestRawDialerCarriesTheFramedStream(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	sock := socketPath(t)
+	if err := serve(t, sock, "v", fakedevice.New()); err != nil {
+		t.Fatal(err)
+	}
+	dd := DaemonDial{Socket: sock, Version: "v"}
+	dial, err := dd.RawDialer(Flags{Host: "fake"}, false, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := rawClient(t, ctx, dial)
+	if c.State().Self().GetUser().GetLongName() != "Test Node" {
+		t.Fatalf("%+v", c.State())
+	}
+}
+
+func TestRawDialerStartsWhenNotRunning(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	d := fakedevice.New()
+	starts := 0
+	dd := DaemonDial{Socket: socketPath(t), Version: "v", Start: func(ctx context.Context, sock string) error {
+		starts++
+		return serve(t, sock, "v", d)
+	}}
+	dial, err := dd.RawDialer(Flags{Host: "fake"}, false, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawClient(t, ctx, dial)
+	if starts != 1 {
+		t.Fatal(starts)
 	}
 }

@@ -143,9 +143,6 @@ func TestSendGoesThroughTheDaemon(t *testing.T) {
 	if texts := d.Texts(); len(texts) != 1 || string(texts[0].GetDecoded().GetPayload()) != "hi" {
 		t.Fatal(texts)
 	}
-	if d.Heartbeats() != 0 {
-		t.Fatal("client heartbeat reached the node")
-	}
 }
 
 // configChange is the change that sets config path to raw.
@@ -397,5 +394,59 @@ func TestEchoesSkipTheBacklog(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	if p := textWithin(h.open(t, true), 300*time.Millisecond); p != nil {
 		t.Fatalf("backlog had %v", p)
+	}
+}
+
+// An older client that sends a TCP host without the port must share the
+// link with one that sends host:4403, or the two connections would keep
+// knocking each other off the node.
+func TestTCPTargetsShareOneLink(t *testing.T) {
+	d := fakedevice.New()
+	h := start(t, d, 0)
+	for _, addr := range []string{"fake", "fake:4403"} {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		c, err := device.Open(ctx, func(ctx context.Context) (transport.Conn, error) {
+			conn, _, err := daemon.Connect(ctx, h.sock, daemon.Hello{Version: "test", Target: daemon.Target{Kind: "tcp", Addr: addr}})
+			return conn, err
+		}, device.Options{})
+		cancel()
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { c.Close() })
+	}
+	r, err := daemon.Request(context.Background(), h.sock, daemon.Hello{Op: daemon.OpStatus})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ls := r.Status.Links; len(ls) != 1 || ls[0].Target.Addr != "fake:4403" || ls[0].Clients != 2 || d.Dials() != 1 {
+		t.Fatalf("%+v, %d dials", ls, d.Dials())
+	}
+}
+
+// Apps such as the Meshtastic iOS app send a heartbeat after 15 seconds of
+// quiet and drop the link unless something arrives within 5; firmware
+// 2.7.4 and newer answers with the queue status. The heartbeat must reach
+// the node so the client gets that answer.
+func TestClientHeartbeatGetsTheNodesQueueStatus(t *testing.T) {
+	h := start(t, fakedevice.New(), 0)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	conn, _, err := daemon.Connect(ctx, h.sock, daemon.Hello{Version: "test", Target: target})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err := conn.Send(ctx, &pb.ToRadio{PayloadVariant: &pb.ToRadio_Heartbeat{Heartbeat: &pb.Heartbeat{}}}); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		m, err := conn.Recv(ctx)
+		if err != nil {
+			t.Fatalf("no queue status after a heartbeat: %v", err)
+		}
+		if m.GetQueueStatus() != nil {
+			return
+		}
 	}
 }

@@ -12,8 +12,8 @@ func TestTCPAddr(t *testing.T) {
 		"192.168.1.5": "192.168.1.5:4403", "node.local:1234": "node.local:1234",
 		"fe80::1": "[fe80::1]:4403", "[fe80::1]": "[fe80::1]:4403", "[fe80::1]:99": "[fe80::1]:99",
 	} {
-		if got := tcpAddr(in); got != want {
-			t.Errorf("tcpAddr(%q)=%q want %q", in, got, want)
+		if got := TCPAddr(in); got != want {
+			t.Errorf("TCPAddr(%q)=%q want %q", in, got, want)
 		}
 	}
 }

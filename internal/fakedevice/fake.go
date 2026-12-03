@@ -304,6 +304,13 @@ func (d *Device) serve(l *link) {
 			continue
 		}
 		switch v := e.m.PayloadVariant.(type) {
+		case *pb.ToRadio_Heartbeat:
+			// Firmware 2.7.4 and newer answers a plain heartbeat (nonce 0;
+			// 1 asks for a NodeInfo broadcast) with the queue status.
+			if v.Heartbeat.GetNonce() != 1 && !l.emit(&pb.FromRadio{PayloadVariant: &pb.FromRadio_QueueStatus{
+				QueueStatus: &pb.QueueStatus{Free: 16, Maxlen: 16}}}) {
+				return
+			}
 		case *pb.ToRadio_WantConfigId:
 			d.mu.Lock()
 			drop := d.DropHandshakesFrom > 0 && l.dial >= d.DropHandshakesFrom
