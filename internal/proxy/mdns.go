@@ -1,8 +1,10 @@
 package proxy
 
 import (
+	"errors"
 	"fmt"
 	"net"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/libp2p/zeroconf/v2"
@@ -93,11 +95,60 @@ func Interfaces(host string) ([]net.Interface, bool, error) {
 }
 
 // Advertise registers the service in the local. domain on ifaces (nil:
-// all) and returns the func that withdraws it.
+// every multicast interface) and returns the func that withdraws it.
 func Advertise(instance string, port int, txt []string, ifaces []net.Interface) (stop func(), err error) {
-	srv, err := zeroconf.Register(instance, ServiceType, "local.", port, txt, ifaces)
+	// The host name must be one the system answers address queries for:
+	// zeroconf only sends the addresses along with its service answers.
+	host, err := localHostName()
+	if err != nil {
+		return nil, fmt.Errorf("host name: %w", err)
+	}
+	if ifaces == nil {
+		ifaces = multicastInterfaces()
+	}
+	ips := addrs(ifaces)
+	if len(ips) == 0 {
+		return nil, errors.New("no network address to advertise")
+	}
+	// Domain "local" without the dot keeps zeroconf from appending it to a
+	// host name that already ends in .local.
+	srv, err := zeroconf.RegisterProxy(instance, ServiceType, "local", port, hostName(host), ips, txt, ifaces)
 	if err != nil {
 		return nil, err
 	}
 	return srv.Shutdown, nil
+}
+
+// hostName is the mDNS host name for the machine's host name: name.local.
+func hostName(h string) string {
+	return strings.TrimSuffix(strings.Trim(h, "."), ".local") + ".local."
+}
+
+// multicastInterfaces are the interfaces that are up and can multicast.
+func multicastInterfaces() []net.Interface {
+	all, _ := net.Interfaces()
+	var out []net.Interface
+	for _, iface := range all {
+		if iface.Flags&net.FlagUp != 0 && iface.Flags&net.FlagMulticast != 0 {
+			out = append(out, iface)
+		}
+	}
+	return out
+}
+
+// addrs are the non-loopback addresses of ifaces.
+func addrs(ifaces []net.Interface) []string {
+	var out []string
+	for _, iface := range ifaces {
+		as, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, a := range as {
+			if n, ok := a.(*net.IPNet); ok && !n.IP.IsLoopback() {
+				out = append(out, n.IP.String())
+			}
+		}
+	}
+	return out
 }
