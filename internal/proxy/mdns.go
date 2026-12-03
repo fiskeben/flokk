@@ -106,22 +106,32 @@ func Advertise(instance string, port int, txt []string, ifaces []net.Interface) 
 	if ifaces == nil {
 		ifaces = multicastInterfaces()
 	}
-	ips := addrs(ifaces)
-	if len(ips) == 0 {
+	if len(addrs(ifaces)) == 0 {
 		return nil, errors.New("no network address to advertise")
 	}
 	// Domain "local" without the dot keeps zeroconf from appending it to a
-	// host name that already ends in .local.
-	srv, err := zeroconf.RegisterProxy(instance, ServiceType, "local", port, hostName(host), ips, txt, ifaces)
+	// host name that already ends in .local. No address list: zeroconf then
+	// answers on each interface with that interface's own addresses, as the
+	// system responder that owns the host name does.
+	srv, err := zeroconf.RegisterProxy(escapeInstance(instance), ServiceType, "local", port, hostName(host), nil, txt, ifaces)
 	if err != nil {
 		return nil, err
 	}
 	return srv.Shutdown, nil
 }
 
-// hostName is the mDNS host name for the machine's host name: name.local.
+// escapeInstance escapes the dots and backslashes in an instance name for
+// zeroconf, which puts it into a DNS name as it is. Decimal escapes, since
+// zeroconf trims a trailing "." even after a backslash.
+func escapeInstance(s string) string {
+	return strings.NewReplacer(`\`, `\092`, ".", `\046`).Replace(s)
+}
+
+// hostName is the mDNS host name for the machine's host name: its first
+// label in .local, as Bonjour and Avahi answer for it.
 func hostName(h string) string {
-	return strings.TrimSuffix(strings.Trim(h, "."), ".local") + ".local."
+	label, _, _ := strings.Cut(strings.Trim(h, "."), ".")
+	return label + ".local."
 }
 
 // multicastInterfaces are the interfaces that are up and can multicast.

@@ -85,7 +85,7 @@ flokk proxy                    # listens on :4403, for the current device
 flokk proxy --listen 100.64.0.5:4403 --device home
 ```
 
-- In the app, connect over TCP and pick **flokk proxy - <node name>** from the list, not the node itself (picking the node directly takes its one connection from the daemon). The proxy advertises itself over Bonjour like a node does; `--no-mdns` turns that off.
+- In the app, connect over TCP and pick `flokk proxy - <node name>` from the list, not the node itself (picking the node directly takes its one connection from the daemon). The proxy advertises itself over Bonjour like a node does; `--no-mdns` turns that off.
 - Bonjour only reaches your local network. Over a VPN such as Tailscale, enter the computer's address and port 4403 in the app by hand.
 - Each app connection gets its own daemon session, and the proxy starts the daemon if none is running. Messages the daemon kept for `listen` stay there unless you pass `--backlog`.
 - Ctrl-C stops the proxy and disconnects the app.
